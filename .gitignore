@@ -1,0 +1,15 @@
+# KiCad editor backups and local cache
+*-backups/
+*.kicad_prl
+*.lck
+*.bak
+*~
+# Python, build artifacts
+__pycache__/
+*.pyc
+build/
+dist/
+*.bin
+*.elf
+*.map
+.DS_Store

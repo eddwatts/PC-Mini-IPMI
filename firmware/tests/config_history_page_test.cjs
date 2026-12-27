@@ -1,0 +1,55 @@
+'use strict';
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const html=fs.readFileSync(__dirname+'/../web/SettingsPage.html','utf8');
+assert(html.includes('href="/api/config/export"'));
+assert(html.includes('href="/api/power-history.csv"'));
+const code=html.split('<script>')[1].split('</script>')[0].replace(/initialisePreview\(\);load\(\);loadDeviceName\(\);loadColours\(\);pollStatus\(\);loadHistory\(\);\s*$/,'');
+const nodes=new Map(),requests=[];
+function element(){return {value:'',textContent:'',disabled:false,children:[],listeners:{},style:{},setAttribute(){},addEventListener(event,cb){this.listeners[event]=cb},append(x){this.children.push(x)},replaceChildren(){this.children=[]}};}
+function node(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id)}
+const data={format:'pc-mini-ipmi-config',version:2,device_name:'Living Room PC',pins:{profile:0,power:4,reset:5,pled:6,hdd:7,rgb:21,rgb_order:0,external_rgb:8,external_rgb_order:0,on_brightness:16,off_brightness:2},status_colours:[8,0,14,10,12,5,1,10,12]};
+let allow=true;
+const ctx=vm.createContext({document:{getElementById:node,createElement:()=>element()},TextEncoder,URLSearchParams,Number,String,Set,Error,confirm:()=>allow,location:{reload(){}},setTimeout(){},fetch:async(url,options)=>{
+    requests.push({url,options});return {ok:true,json:async()=>url==='/api/power-history'?{controller_uptime_s:90123,pc_observed_on:true,pc_observed_uptime_s:3600,capacity:64,time_synced:true,storage_ok:true,events:[{event:'CONTROLLER_BOOT',utc:'2026-10-14T15:00:00Z',boot:5,uptime_s:0,session_s:0,detail:'Boot'},{event:'PC_OFF',utc:'2026-10-14T17:00:00Z',boot:5,uptime_s:7200,session_s:3600,detail:'PC stopped'}]}:{imported:true,restarting:true}};
+}});
+vm.runInContext(code,ctx);
+(async()=>{
+    assert.equal(vm.runInContext('secondsText(90061)',ctx),'1d 1h 01m');
+    assert.throws(()=>vm.runInContext('checkBackup({})',ctx),/Invalid or unsupported/);
+    await vm.runInContext('loadHistory()',ctx);
+    assert(node('controller-uptime').textContent.includes('1d'));
+    assert.equal(node('pc-uptime').textContent,'1h 00m');
+    assert.equal(node('history-rows').children.length,2);
+    assert.equal(node('history-rows').children[0].children[1].textContent,'PC_OFF');
+    assert.equal(node('history-total').textContent,'2 / 64');
+    node('config-file').files=[{name:'backup.json',size:150,text:async()=>JSON.stringify(data)}];
+    node('config-file').listeners.change();assert(!node('config-import').disabled);
+    await node('config-import').listeners.click();
+    const post=requests.at(-1);assert.equal(post.url,'/api/config/import');
+    assert.equal(post.options.body.get('device_name'),'Living Room PC');
+    assert.equal(post.options.body.get('off_brightness'),'2');
+    assert.equal(post.options.body.get('state_5'),'5');
+    assert.equal([...post.options.body.keys()].length,23);
+    assert.equal(post.options.headers['X-Confirm'],'YES');
+    assert(node('config-message').textContent.includes('restarting'));
+    const upgraded={...data,version:4,pins:{...data.pins,case_pled_out:0},thermal:{gpio_a:1,gpio_b:2,sensor_type_a:1,sensor_type_b:0,warning_c:55,critical_c:70,rise_tenths:20,auto_shutdown:0}};
+    node('config-file').files=[{name:'v4.json',size:300,text:async()=>JSON.stringify(upgraded)}];
+    await node('config-import').listeners.click();
+    const v4=requests.at(-1);assert.equal(v4.url,'/api/config/import');
+    assert.equal(v4.options.body.get('sensor_type_a'),'1');
+    assert.equal(v4.options.body.get('sensor_type_b'),'0');
+    assert.equal([...v4.options.body.keys()].length,32);
+    const v5Backup={...upgraded,version:5,thermal:{...upgraded.thermal,sensor_type_b:2,protection_enabled:1}};
+    node('config-file').files=[{name:'v5.json',size:350,text:async()=>JSON.stringify(v5Backup)}];
+    await node('config-import').listeners.click();
+    const v5=requests.at(-1);assert.equal(v5.url,'/api/config/import');
+    assert.equal(v5.options.body.get('sensor_type_b'),'2');
+    assert.equal(v5.options.body.get('protection_enabled'),'1');
+    assert.equal([...v5.options.body.keys()].length,33);
+    node('config-file').files=[{name:'malicious.json',size:100,text:async()=>JSON.stringify({...data,status_colours:[20]})}];
+    const before=requests.length;
+    await node('config-import').listeners.click();
+    assert.equal(requests.length,before);
+    assert(node('config-message').textContent.includes('Invalid'));
+    console.log('PASS: backup selection/version validation, exact confirmed import, uptime panel, event history and CSV links');
+})().catch(e=>{console.error(e);process.exitCode=1});

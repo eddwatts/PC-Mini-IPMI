@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0d10"><title>Controller settings | PC Mini IPMI</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0d10;--surface:#121519;--raised:#1c2025;--line:#30343a;--line2:#24282d;--text:#f2f4f6;--muted:#a4abb3;--green:#88e0a5;--blue:#92bcff;--amber:#ffca78;--red:#ff949b}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{background:var(--bg);color:var(--text);font:14px/1.52 system-ui,-apple-system,"Segoe UI",sans-serif;margin:0}a{color:var(--green);text-decoration:none}a:hover{text-decoration:underline}button,input,select{font:inherit}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.topbar{border-bottom:1px solid var(--line2);background:#0e1013}.topbar-inner{max-width:1000px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:auto;padding:16px 24px}.brand{display:flex;align-items:center;gap:10px;font-weight:750;letter-spacing:.02em}.brand-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#183121;color:var(--green);font-size:17px}.back{border:1px solid var(--line);padding:7px 11px;border-radius:10px;color:var(--text);font-size:12px}main{max-width:1000px;margin:auto;padding:34px 24px 75px}.eyebrow{font-size:11px;color:var(--green);font-weight:750;letter-spacing:.16em;text-transform:uppercase}h1{font-size:clamp(25px,3vw,34px);letter-spacing:-.045em;line-height:1.16;margin:9px 0 10px}h2{font-size:18px;font-weight:700;letter-spacing:-.02em;margin:0}h3{font-size:13px;margin:0 0 12px}p{line-height:1.65;color:var(--muted);margin:10px 0 0}small,.hint{font-size:12px;color:var(--muted);line-height:1.55}small{display:block;margin-top:8px}.intro{max-width:680px}.quicknav{display:flex;gap:8px;flex-wrap:wrap;margin:25px 0 30px}.quicknav a{padding:8px 12px;background:#171a1e;color:#d3d8dc;border:1px solid var(--line2);border-radius:30px;font-size:12px;font-weight:600}.quicknav a:hover{border-color:#5b7664;text-decoration:none}.section{margin-top:22px}.card{padding:24px;background:var(--surface);border:1px solid var(--line);border-radius:17px;box-shadow:0 7px 20px #00000013}.card-header{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin-bottom:23px}.card-header p{max-width:660px;font-size:13px}.section-icon{font-size:19px;width:40px;height:40px;flex-shrink:0;background:#1c2521;border-radius:12px;display:grid;place-items:center;color:var(--green)}.section-title{display:flex;align-items:flex-start;gap:13px}.tag{white-space:nowrap;border-radius:18px;padding:4px 10px;background:#1b2d21;color:var(--green);font-size:11px;font-weight:750}.tag.muted{background:#21252b;color:#c3cad2}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:19px 22px}.field label,.field>label{display:block;font-weight:600;font-size:12px;color:#dfe2e6;margin-bottom:7px}.field input:not([type=range]),.field select{appearance:none;display:block;width:100%;min-width:0;padding:11px 12px;border:1px solid #3a4049;border-radius:10px;background:#1b1f24;color:#f1f2f4;box-shadow:0 1px 0 #ffffff06;font-size:13px}.field select{appearance:auto}.field input:focus,.field select:focus{border-color:var(--green)}.field.wide{grid-column:1/-1}.subsection{border-top:1px solid var(--line2);margin-top:23px;padding-top:21px}.subheading{font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:750;color:#adb7c2;margin:0 0 14px}.note{font-size:12px;margin-top:14px;background:#181d22;border:1px solid #2a343c;border-radius:10px;padding:12px 14px}.note strong{color:var(--text)}.action-row{display:flex;justify-content:flex-start;align-items:center;gap:13px;flex-wrap:wrap;margin-top:20px}.action-row p{margin:0}button{font-weight:650;border-radius:10px;border:1px solid #48535b;background:#20272d;color:var(--text);cursor:pointer;padding:11px 16px;transition:background .15s,border-color .15s}button:hover:not(:disabled){background:#2a323a}button:disabled{opacity:.45;cursor:not-allowed}.primary{background:#87dda5;color:#102015;border-color:#87dda5}.primary:hover:not(:disabled){background:#a5efbd}.message{min-height:18px;font-size:12px;color:var(--amber);margin:7px 0 0}.status-key{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 15px;margin-top:13px}.status-key>div{display:flex;gap:9px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line2);font-size:12px;color:var(--muted)}.status-key strong{color:var(--text);min-width:88px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:currentColor;box-shadow:0 0 9px currentColor;flex:0 0 9px}.dot.green{color:#42d78a}.dot.blue{color:#569cf3}.dot.purple{color:#be80fd}.dot.amber{color:#ffb757}.dot.red{color:#ff777c}.dot.cyan{color:#5fd8e9}.dot.white{color:#cbd8dc}details summary{cursor:pointer;color:var(--green);font-size:12px;font-weight:600}details{margin-top:17px}.preview-panel{border:1px solid #2d3238;background:#0e1013;border-radius:14px;padding:19px;margin-bottom:23px}.preview-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}.preview-heading h3{font-size:14px;font-weight:700;margin:0}.segmented{display:grid;grid-template-columns:1fr 1fr;background:#131519;border-radius:11px;padding:3px;margin-bottom:17px}.segmented button{background:transparent;border:0;color:#aab0b6;font-size:12px;padding:8px;border-radius:9px}.segmented button[aria-pressed=true]{background:#25282c;color:#f1f3f5;box-shadow:0 1px 5px #0004}.preview-main{display:flex;align-items:center;gap:21px;min-height:106px;padding:5px 8px 14px}.preview-orb{width:96px;height:96px;display:grid;place-items:center;position:relative;flex:0 0 96px}.preview-halo{width:96px;height:96px;position:absolute;inset:0;border-radius:50%;pointer-events:none}.preview-ring{position:relative;z-index:1;display:grid;place-items:center;width:29px;height:29px;background:#17211b;border-radius:50%;border:5px solid #27332c;box-shadow:0 2px 8px #0009}.preview-pixel{height:16px;width:16px;border-radius:50%;background:#37d978;transition:background .15s,opacity .15s}.preview-desc .eyebrow{font-size:10px;text-transform:none;letter-spacing:0;color:#c3d6cc}.preview-reading{font-size:25px;font-weight:800;letter-spacing:-.03em;margin:2px 0}.preview-caption{font-size:12px;color:var(--muted)}.preview-status{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:11px;padding-top:8px;border-top:1px solid #24272c}.preview-status .dot{box-shadow:none}.slider-block+.slider-block{margin-top:19px}.slider-title{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:650;margin-bottom:8px}.slider-title output{font-variant-numeric:tabular-nums;font-weight:750;color:var(--text)}input[type=range]{width:100%;cursor:pointer;accent-color:#e5e8ed;margin:5px 0 1px;background:transparent}.slider-ends{display:flex;justify-content:space-between;gap:10px;font-size:11px;color:var(--muted);margin-top:3px}/* Unified status palette: one choice drives both pixels, status API, dashboard, Matter. */
+.colour-list{display:grid;gap:9px}.colour-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(155px,220px);gap:12px;align-items:center;background:#181c21;border:1px solid #2d333a;border-radius:11px;padding:12px 15px}.colour-label{font-size:13px;font-weight:600;color:#e4e8eb}.colour-picker{display:flex;align-items:center;gap:12px}.colour-swatch{display:inline-block;flex:none;width:23px;height:23px;border-radius:50%;border:2px solid #ffffff44;background:#333;box-shadow:0 0 12px #0005}.colour-picker select{width:100%;border:1px solid #3a4049;border-radius:9px;padding:9px 10px;background:#1b1f24;color:#f2f4f6;min-width:0}.colour-picker select:focus{outline:2px solid var(--green);outline-offset:2px}.colour-info{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.colour-action{display:flex;align-items:center;gap:13px;flex-wrap:wrap;margin-top:17px}.colour-action .message{margin:0}.colour-demo{font-size:12px;color:var(--muted)}@media(max-width:520px){.colour-row{grid-template-columns:1fr}.colour-picker select{flex:1}}
+/* Export/import and event history share the settings theme. */
+.tool-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:17px}.metric{background:#171d20;border:1px solid #2c353a;border-radius:12px;padding:16px}.metric strong{font-size:23px;display:block;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.metric small{margin:3px 0 0}.history-wrap{overflow:auto;border:1px solid var(--line);border-radius:12px;margin:17px 0}.history-table{width:100%;border-collapse:collapse;text-align:left;min-width:530px}.history-table th{font-size:11px;color:#b6c1c7;background:#1b2025;text-transform:uppercase;letter-spacing:.04em}.history-table td,.history-table th{padding:10px 13px;border-bottom:1px solid #293037;font-size:12px}.history-table tr:last-child td{border-bottom:0}.history-table td{color:#d9e1e3}.history-table td.muted{color:var(--muted)}.file-field{display:block;padding:13px;border:1px dashed #4b585d;border-radius:10px;background:#191f22;margin-top:12px;max-width:100%}.file-field input{font-size:12px;max-width:100%}.two-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}.two-tools>div+div{border-left:1px solid var(--line2);padding-left:22px}.tool-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:15px}.button-link{display:inline-block;border:1px solid #48535b;background:#20272d;border-radius:10px;padding:11px 16px;color:var(--text);font-weight:650}.button-link:hover{text-decoration:none;background:#2a323a}.tool-desc{font-size:12px}.notice{color:var(--amber)}@media(max-width:680px){.two-tools{grid-template-columns:1fr}.two-tools>div+div{border-left:0;border-top:1px solid var(--line2);padding:17px 0 0}.tool-grid{grid-template-columns:1fr}}
+.external-settings{border-top:1px solid var(--line2);padding-top:21px;margin-top:20px}.external-explain{margin-top:18px}.save-panel{border:1px solid #3a4c41;background:linear-gradient(115deg,#19241c,#14191a);padding:20px 23px;border-radius:15px;margin-top:23px;display:flex;align-items:center;justify-content:space-between;gap:18px}.save-panel p{font-size:12px;margin:5px 0 0}.save-panel .action-row{margin:0}.footer{margin-top:24px;color:#6f7980;font-size:11px;text-align:center}@media(max-width:640px){main{padding:25px 14px 46px}.topbar-inner{padding:13px 14px}.card{padding:18px}.grid,.status-key{grid-template-columns:1fr}.card-header{align-items:flex-start}.preview-panel{padding:14px}.preview-main{gap:12px}.save-panel{display:block}.save-panel .action-row{margin-top:16px}.section{scroll-margin-top:10px}}
+</style></head><body>
+<div class="topbar"><div class="topbar-inner"><div class="brand"><span class="brand-icon" aria-hidden="true">&#9679;</span> PC Mini IPMI</div><a class="back" href="/">&larr; Dashboard</a></div></div>
+<main><div class="eyebrow">Controller configuration</div><h1>Device settings</h1><p class="intro">Manage your PC identity, GPIO wiring and smart status LEDs. Settings are stored on the controller; saving changes restarts the ESP32.</p>
+<nav class="quicknav" aria-label="Settings sections"><a href="#identity">PC identity</a><a href="#gpio">GPIO mapping</a><a href="#status-leds">Power / status LEDs</a><a href="#thermal">GPU connector protection</a><a href="#colours">Status colours</a><a href="#history">Power history</a><a href="#config-backup">Backup &amp; restore</a></nav>
+<form id="device-name-form" class="section card"><div id="identity" class="card-header"><div class="section-title"><span class="section-icon" aria-hidden="true">&#9783;</span><div><h2>PC &amp; Matter identity</h2><p>Choose the name shown in the dashboard and presented to Matter when this device starts.</p></div></div><span class="tag muted">Identity</span></div>
+<div class="field"><label for="device-name">Device name</label><input id="device-name" value="" maxlength="32" autocomplete="off" required placeholder="e.g. Gaming PC"></div><small>For existing Alexa pairings you may need to rename the device in Alexa or pair again to see a new name.</small>
+<div class="action-row"><button class="primary" id="device-name-save" disabled>Save name &amp; restart</button><p id="device-name-message" class="message" role="status" aria-live="polite">Loading name...</p></div></form>
+<section id="colours" class="section card"><div class="card-header"><div class="section-title"><span class="section-icon" aria-hidden="true">&#127912;</span><div><h2>Status colours</h2><p>Match your PC's colour scheme while retaining separate warning and action colours. Change <strong>Fresh PC telemetry</strong> for the normal PC-running colour. Settings are shared by the onboard LED, external case LED, dashboard and Matter status light.</p></div></div><span class="tag">9 states</span></div>
+<div class="colour-info"><span class="hint">Choose a colour for each state. The dot updates as you choose.</span><span class="tag muted">Blink patterns stay the same</span></div>
+<form id="colours-form"><div id="colour-list" class="colour-list" aria-label="Status colour choices"></div>
+<div class="colour-action"><button type="button" id="colours-defaults">Restore original colours</button><button class="primary" id="colours-save" disabled>Save colours</button><span id="colours-message" class="message" role="status" aria-live="polite">Loading status colours...</span></div></form>
+<p class="note"><strong>Applies everywhere:</strong> saving updates both RGB LEDs, the dashboard status indicator and the Matter colour-light endpoint without rebooting. The two brightness levels and existing blink timing do not change. Restore original colours previews the factory selection; press Save colours to make it permanent.</p></section>
+<form id="settings">
+<section id="gpio" class="section card"><div class="card-header"><div class="section-title"><span class="section-icon" aria-hidden="true">&#9881;</span><div><h2>Board &amp; GPIO mapping</h2><p>Select GPIO numbers printed on the board, not physical pin positions. Check the wiring before saving.</p></div></div><span class="tag muted">Hardware</span></div>
+<div class="field"><label for="profile">Board preset</label><select id="profile" name="profile"><option value="0">Waveshare ESP32-S3 Zero</option><option value="1">ESP32-S3 Super Mini - verify variant</option><option value="2">Custom ESP32-S3</option></select></div><p id="profile-note" class="note"></p>
+<div class="subsection"><div class="subheading">Motherboard connections</div><div class="grid"><div class="field"><label for="power">Power-button output</label><select id="power" name="power"></select></div><div class="field"><label for="reset">Reset-button output</label><select id="reset" name="reset"></select></div><div class="field"><label for="pled">Power LED input (PLED)</label><select id="pled" name="pled"></select></div><div class="field"><label for="hdd">HDD activity input</label><select id="hdd" name="hdd"></select></div></div></div>
+<p class="note"><strong>Wiring protection:</strong> Power/reset drive optocouplers active HIGH. PLED/HDD use pull-ups and read LOW when lit. Fit output pull-downs and verify isolation before connecting the motherboard.</p></section>
+<section id="status-leds" class="section card"><div class="card-header"><div class="section-title"><span class="section-icon" aria-hidden="true">&#9673;</span><div><h2>Power / status LEDs</h2><p>The onboard ESP32 LED and optional case NeoPixel mirror the same status colour and blink pattern, with one shared brightness for PC on and off.</p></div></div><span class="tag">WS2812</span></div>
+<div class="grid"><div class="field"><label for="rgb">ESP32 onboard LED data GPIO</label><select id="rgb" name="rgb"></select></div><div class="field"><label for="rgb_order">Onboard colour order</label><select id="rgb_order" name="rgb_order"><option value="0">GRB - WS2812 default</option><option value="1">RGB</option></select></div><div class="field"><label for="external_rgb">Case LED data GPIO</label><select id="external_rgb" name="external_rgb"></select></div><div class="field"><label for="external_rgb_order">Case LED colour order</label><select id="external_rgb_order" name="external_rgb_order"><option value="0">GRB - WS2812 default</option><option value="1">RGB</option></select></div></div>
+<div class="subsection"><div class="subheading">Ordinary 2-wire case power LED</div><div class="grid"><div class="field"><label for="case_pled_out">Case power LED output GPIO</label><select id="case_pled_out" name="case_pled_out"></select></div></div>
+<p class="note">Normally repeats the motherboard PLED signal (including sleep blinking). If GPU thermal protection shuts the PC down, flashes <strong>GPU FAULT</strong> Morse in sync with the RGB indicators. GPIO9 is a suitable starting choice if free; 0 means no two-wire LED wired. Use a separate current-limiting resistor and transistor driver. Never connect this output to the motherboard PLED+/PLED− pins.</p></div>
+<p class="note">Both data outputs remain active even if no case LED is connected. The pins must be separate and must not overlap any motherboard-control or sensing pins. Set brightness to zero to turn off both LEDs.</p>
+<div class="preview-panel"><div class="preview-heading"><h3>LED appearance</h3><span class="hint">Brightness preview</span></div>
+<div class="segmented" role="group" aria-label="Preview PC power state"><button type="button" id="preview-on" aria-pressed="true">PC on</button><button type="button" id="preview-off" aria-pressed="false">PC off</button></div>
+<div class="preview-main"><div class="preview-orb" aria-hidden="true"><div id="preview-halo" class="preview-halo"></div><div class="preview-ring"><div id="preview-pixel" class="preview-pixel"></div></div></div><div class="preview-desc"><div class="eyebrow">Illustrative LED preview</div><div id="preview-reading" class="preview-reading">16 / 64</div><div id="preview-description" class="preview-caption">Normal visible status indicator</div></div></div>
+<div class="preview-status"><span class="dot" id="preview-status-dot"></span><span id="preview-status">Waiting for controller status...</span></div></div>
+<div class="slider-block"><div class="slider-title"><label for="on_brightness">PC on brightness</label><output id="on-level" for="on_brightness">16</output></div><input type="range" id="on_brightness" name="on_brightness" min="0" max="64" value="16" step="1"><div class="slider-ends"><span>Off</span><span>Maximum</span></div></div>
+<div class="slider-block"><div class="slider-title"><label for="off_brightness">PC off brightness</label><output id="off-level" for="off_brightness">2</output></div><input type="range" id="off_brightness" name="off_brightness" min="0" max="64" value="2" step="1"><div class="slider-ends"><span>Off</span><span>Maximum</span></div></div>
+<p class="note external-explain"><strong>Automatic PC on/off brightness:</strong> PC-off brightness is selected only when PLED confirms off and fresh PC telemetry is absent. Fresh telemetry, PLED on, blinking or uncertain PLED all use PC-on brightness. The preview changes only this page; both physical LEDs update after saving and restarting.</p>
+<small>One WS2812B/NeoPixel on DIN with suitable 5 V, shared ground and level shifting where required. Never power the pixel from the motherboard PLED header. Default external data pin is GPIO8; check it is free. The external pixel works even when the onboard LED is disabled.</small></section>
+<p class="note">Duplicate pins, USB GPIO19/20, boot-strapping pins, flash/PSRAM and boot UART pins are blocked. A custom board exposes additional options, but you must verify they are physically available and unused.</p>
+<div class="save-panel"><div><strong>Ready to apply your changes?</strong><p id="control-note">Checking whether power control is enabled...</p><p id="message" class="message" role="status" aria-live="polite">Loading current settings...</p></div><div class="action-row"><button id="save" class="primary" disabled>Save settings &amp; restart</button></div></div></form>
+
+<section id="thermal" class="section card">
+ <div class="card-header"><div class="section-title"><span class="section-icon" aria-hidden="true">&#127777;</span>
+ <div><h2>GPU power connector protection</h2><p>Two optional 100K NTC inputs. Choose Disabled for unused channels or select the fitted thermistor type. Configured probes are checked for faults; no Matter endpoint is created.</p></div></div><span class="tag muted">Experimental</span></div>
+ <form id="thermal-form">
+ <div class="field"><label for="protection_enabled">GPU connector monitoring</label><select name="protection_enabled" id="protection_enabled"><option value="0">Off — no sensing, warnings or automatic shutdown (default)</option><option value="1">On — monitor enabled sensors and report faults</option></select></div>
+ <div class="grid">
+ <div class="field"><label for="gpio_a">Thermistor A ADC1 GPIO</label><select name="gpio_a" id="gpio_a"></select></div>
+ <div class="field"><label for="gpio_b">Thermistor B ADC1 GPIO</label><select name="gpio_b" id="gpio_b"></select></div>
+ <div class="field"><label for="sensor_type_a">Sensor A type</label><select name="sensor_type_a" id="sensor_type_a"><option value="0">100K NTC B3950 (default)</option><option value="1">Semitec 104GT-2 (B4267)</option><option value="2">Disabled — no probe installed</option></select></div>
+ <div class="field"><label for="sensor_type_b">Sensor B type</label><select name="sensor_type_b" id="sensor_type_b"><option value="0">100K NTC B3950 (default)</option><option value="1">Semitec 104GT-2 (B4267)</option><option value="2">Disabled — no probe installed</option></select></div>
+ <div class="field"><label for="warning_c">Warning temperature (°C)</label><input id="warning_c" name="warning_c" type="number" min="30" max="100" step="1"></div>
+ <div class="field"><label for="critical_c">Critical temperature (°C)</label><input id="critical_c" name="critical_c" type="number" min="36" max="110" step="1"></div>
+ <div class="field"><label for="rise_tenths">Rate-of-rise warning (°C/s)</label><input id="rise_tenths" type="number" min="0.5" max="10" step="0.1"></div>
+ <div class="field"><label for="auto_shutdown">Emergency response</label><select id="auto_shutdown"><option value="0">Warning only — no automatic shutdown (default)</option><option value="1">RESET 300ms, immediately POWER 6s (experimental)</option></select></div>
+ </div>
+ <p class="note"><strong>Wiring:</strong> each enabled ADC channel needs a 100K pull-up to 3.3V, a 100K NTC to GND and ideally a 100nF filter capacitor to GND. GPIO1/2 are the defaults. Choose <strong>Disabled</strong> for an unwired channel: it will not be read or report faults. A configured channel that is missing, disconnected or shorted reports a sensor fault. With monitoring Off, both channels and warnings are inactive. Turning monitoring off does not erase a previously latched emergency lockout.</p>
+ <p class="note"><strong>Important:</strong> a probe in the insulated cable bundle may lag a hot terminal. Threshold defaults are illustrative, not calibrated. Confirm your PLED and optocouplers, test first with no GPU attached, and expect possible loss of unsaved work. A reset does not guarantee the GPU's power draw stops in under a second.</p>
+ <div class="action-row"><button class="primary" id="thermal-save" type="submit">Save thermal settings &amp; restart</button><p id="thermal-message" class="message" role="status">Loading thermal settings…</p></div>
+ </form>
+ <div class="subsection"><h3>Emergency lockout</h3><p id="thermal-lockout-message">Checking current alarm state…</p><div class="action-row"><button type="button" id="thermal-clear">Clear latched alarm (PC must be off)</button><span class="hint">Requires healthy, cool probes and confirmed PLED off. Never bypass while a connector is hot.</span></div></div>
+</section>
+<section id="history" class="section card">
+ <div class="card-header"><div class="section-title"><span class="section-icon" aria-hidden="true">&#9201;</span><div><h2>Uptime &amp; power history</h2><p>Confirmed power changes, controller starts, power-button actions, and USB telemetry availability. Stored on the controller, even after a restart.</p></div></div><span class="tag">64 events</span></div>
+ <div class="tool-grid"><div class="metric"><strong id="controller-uptime">--</strong><small>Controller uptime</small></div><div class="metric"><strong id="pc-uptime">--</strong><small>Observed PC session</small></div><div class="metric"><strong id="history-total">--</strong><small>Events saved</small></div></div>
+ <div class="tool-actions"><button type="button" id="history-refresh">Refresh events</button><a class="button-link" href="/api/power-history.csv" download="pc-mini-ipmi-power-history.csv">Download CSV</a></div>
+ <div class="history-wrap"><table class="history-table"><thead><tr><th>UTC time</th><th>Event</th><th>PC session</th><th>Notes</th></tr></thead><tbody id="history-rows"><tr><td colspan="4">Loading events...</td></tr></tbody></table></div>
+ <p class="hint" id="history-message" role="status">Times are UTC when NTP is available; otherwise use the boot and controller-uptime columns in the CSV. Session uptime means time observed by this ESP32, not Windows' total uptime.</p>
+</section>
+<section id="config-backup" class="section card">
+ <div class="card-header"><div class="section-title"><span class="section-icon" aria-hidden="true">&#128190;</span><div><h2>Configuration backup &amp; restore</h2><p>Save your wiring, status colours, thermistor types and thresholds, or transfer them to another controller.</p></div></div><span class="tag muted">JSON v5</span></div>
+ <div class="two-tools"><div><h3>Export configuration</h3><p class="tool-desc">Includes GPIO mapping, both LEDs, the status colour palette and device name. Wi-Fi and web-login passwords are never exported.</p><div class="tool-actions"><a href="/api/config/export" class="button-link" download="pc-mini-ipmi-config.json">Download configuration JSON</a></div></div>
+ <div><h3>Import configuration</h3><p class="tool-desc">Choose a JSON backup to validate and apply. <span class="notice">Check GPIO wiring against this board before importing.</span> This restarts the controller; current network/login credentials stay unchanged.</p><label class="file-field" for="config-file">Select backup file <input type="file" id="config-file" accept=".json,application/json"></label><div class="tool-actions"><button type="button" class="primary" id="config-import" disabled>Import &amp; restart</button></div></div></div>
+ <p id="config-message" class="message" role="status" aria-live="polite">Select a configuration file to restore.</p>
+</section>
+<div class="footer">PC Mini IPMI &middot; Local settings interface &middot; No external stylesheets or scripts</div>
+<script>
+
+'use strict';const $=id=>document.getElementById(id),safe=[1,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,21,38,39,40,41,42,47,48];let loaded=false,nameLoaded=false;
+function validateDeviceName(name){if(!name||new TextEncoder().encode(name).length>32)throw Error('Device name must contain 1-32 UTF-8 bytes.');if(name.startsWith(' ')||name.endsWith(' '))throw Error('Remove spaces at the start or end of the device name.');if(/[\u0000-\u001f\u007f-\u009f]/u.test(name))throw Error('Device name cannot contain control characters.');return name;}
+function fill(id,pins,value){const e=$(id);e.replaceChildren();for(const pin of pins){const o=document.createElement('option');o.value=String(pin);o.textContent=pin===0?'Not connected':'GPIO'+pin;e.append(o)}e.value=String(value);if(!pins.includes(Number(value)))e.value=String(pins[0]);}
+function profileChanged(preset){const p=Number($('profile').value),pins=p<2?safe.filter(v=>v<=18):safe;for(const id of ['power','reset','pled','hdd'])fill(id,pins,preset?({power:4,reset:5,pled:6,hdd:7})[id]:$(id).value);fill('rgb',safe,preset?(p===1?48:21):$('rgb').value);fill('external_rgb',pins,preset?8:$('external_rgb').value);fill('case_pled_out',[0,...pins],preset?0:$('case_pled_out').value);$('profile-note').textContent=p===0?'Zero preset: onboard RGB GPIO21. Verify your board is the Waveshare model.':p===1?'Super Mini preset: RGB GPIO48 is a starting assumption. Check your exact seller schematic/pinout and change it here if different.':'Custom: select only pins actually exposed and unused on your module.';}
+function validate(){if(!loaded)return false;const pins=['power','reset','pled','hdd'].map(id=>Number($(id).value));if(new Set(pins).size!==4)throw Error('Power, reset, PLED and HDD pins must differ.');if(pins.includes(Number($('rgb').value)))throw Error('RGB GPIO conflicts with another function.');if(pins.includes(Number($('external_rgb').value))||$('external_rgb').value===$('rgb').value)throw Error('External LED GPIO conflicts with another function or the onboard RGB pin.');const mono=Number($('case_pled_out').value);if(mono && (pins.includes(mono)||mono===Number($('rgb').value)||mono===Number($('external_rgb').value)))throw Error('Ordinary case LED GPIO must be unique.');const eob=Number($('off_brightness').value);if($('off_brightness').value===''||!Number.isInteger(eob)||eob<0||eob>64)throw Error('Choose PC off brightness from 0 to 64.');const eb=Number($('on_brightness').value);if($('on_brightness').value===''||!Number.isInteger(eb)||eb<0||eb>64)throw Error('Choose PC on brightness from 0 to 64.');return true;}
+async function request(options){const r=await fetch('/api/settings',{cache:'no-store',credentials:'same-origin',...options});const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed ('+r.status+')');return data;}
+async function nameRequest(options={}){const r=await fetch('/api/device-name',{cache:'no-store',credentials:'same-origin',...options});const data=await r.json();if(!r.ok)throw Error(data.error||'Device name request failed');return data;}
+async function loadDeviceName(){try{const data=await nameRequest();if(typeof data.device_name!=='string')throw Error('Could not load device name');$('device-name').value=data.device_name;nameLoaded=true;$('device-name-save').disabled=false;$('device-name-message').textContent='Current name loaded.';}catch(e){$('device-name-message').textContent=e.message;}}
+$('device-name-form').addEventListener('submit',async e=>{e.preventDefault();try{if(!nameLoaded||$('device-name-save').disabled)return;const name=validateDeviceName($('device-name').value);if(!confirm('Save this PC name and restart the controller? Existing Matter pairing is retained; Alexa may need renaming or re-pairing to show the new name.'))return;$('device-name-save').disabled=true;$('save').disabled=true;$('device-name-message').textContent='Saving name…';await nameRequest({method:'POST',headers:{'X-Mini-IPMI':'1','X-Confirm':'YES'},body:new URLSearchParams({device_name:name})});$('device-name-message').textContent='Name saved. Restarting; reloading in 15 seconds…';setTimeout(()=>location.reload(),15000);}catch(e){$('device-name-message').textContent=e.message;$('device-name-save').disabled=!nameLoaded;$('save').disabled=!loaded;}});
+$('profile').addEventListener('change',()=>profileChanged(true));
+$('settings').addEventListener('submit',async e=>{e.preventDefault();try{if(!validate())return;if(!confirm('Save these GPIO assignments and restart the controller? Check the numbers against your wiring first.'))return;$('save').disabled=true;$('device-name-save').disabled=true;$('message').textContent='Saving… keep the controller powered.';const body=new URLSearchParams();for(const id of ['profile','power','reset','pled','hdd','rgb','rgb_order','external_rgb','external_rgb_order','case_pled_out','on_brightness','off_brightness'])body.set(id,$(id).value);await request({method:'POST',headers:{'X-Mini-IPMI':'1','X-Confirm':'YES'},body});$('message').textContent='Saved. Restarting; reloading in 15 seconds…';setTimeout(()=>location.reload(),15000);}catch(err){$('message').textContent=err.message;$('save').disabled=!loaded;$('device-name-save').disabled=!nameLoaded;}});
+async function load(){try{const s=await request();for(const id of ['profile','rgb_order','external_rgb_order','case_pled_out','on_brightness','off_brightness'])$(id).value=String(s[id]);for(const id of ['power','reset','pled','hdd','rgb','external_rgb','case_pled_out'])fill(id,id==='case_pled_out'?[0,...safe]:safe,s[id]);profileChanged(false);loaded=true;redrawPreview();$('save').disabled=false;$('message').textContent='Current settings loaded.';$('control-note').textContent=s.power_control_enabled?'Power control is enabled in this firmware.':'Power outputs are locked in Config.h until bench-tested. GPIO settings do not unlock them.';}catch(err){$('message').textContent=err.message;}}
+
+// The shared LED preview is cosmetic; the separate colours POST applies live.
+let previewMode='on', previewColour=[0,255,0], currentStatusIndex=null, previewOverride=null;
+let palette=[], colourStates=[], factoryColours=[], coloursLoaded=false;
+function redrawPreview(){
+    const on=Number($('on_brightness').value)||0,off=Number($('off_brightness').value)||0;
+    const level=previewMode==='on'?on:off, ratio=Math.max(0,Math.min(1,level/64));
+    $('on-level').textContent=String(on);$('off-level').textContent=String(off);
+    $('preview-reading').textContent=level+' / 64';
+    $('preview-description').textContent=previewMode==='on'?'Normal visible status indicator':'Subdued night-time status indicator';
+    $('preview-on').setAttribute('aria-pressed',String(previewMode==='on'));
+    $('preview-off').setAttribute('aria-pressed',String(previewMode==='off'));
+    const sample=previewOverride!==null && colourStates[previewOverride] && palette[Number($('colour-'+previewOverride).value)] ? palette[Number($('colour-'+previewOverride).value)].rgb : previewColour;
+    const [r,g,b]=sample, rgb='rgb('+r+','+g+','+b+')';
+    $('preview-pixel').style.backgroundColor=rgb;
+    $('preview-pixel').style.opacity=String(ratio);
+    $('preview-halo').style.background='radial-gradient(circle,rgba('+r+','+g+','+b+','+(ratio*0.42).toFixed(3)+') 0%,transparent 69%)';
+    $('preview-status-dot').style.backgroundColor=rgb;
+    $('preview-status-dot').style.color=rgb;
+}
+function initialisePreview(){
+    $('preview-on').addEventListener('click',()=>{previewMode='on';redrawPreview()});
+    $('preview-off').addEventListener('click',()=>{previewMode='off';redrawPreview()});
+    for(const id of ['on_brightness','off_brightness'])$(id).addEventListener('input',redrawPreview);
+    redrawPreview();
+}
+async function pollStatus(){
+    try{
+        const r=await fetch('/api/status',{cache:'no-store',credentials:'same-origin'});
+        if(!r.ok)throw Error('Controller status unavailable');
+        const s=await r.json(),c=s.status_rgb;
+        if(Number.isInteger(s.status_state)&&s.status_state>=0&&s.status_state<9)currentStatusIndex=s.status_state;
+        if(Array.isArray(c)&&c.length===3&&c.every(v=>Number.isInteger(v)&&v>=0&&v<=255))previewColour=c;
+        $('preview-status').textContent=s.status_text?'Current controller colour: '+s.status_text:'Controller status available';
+    }catch(e){$('preview-status').textContent='Status colour unavailable - preview uses green';previewColour=[0,255,0]}
+    if(previewOverride!==null && colourStates[previewOverride])$('preview-status').textContent='Unsaved colour preview: '+colourStates[previewOverride].name;
+    redrawPreview();setTimeout(pollStatus,6000);
+}
+
+
+async function colourRequest(options={}){
+    const r=await fetch('/api/colours',{cache:'no-store',credentials:'same-origin',...options});
+    const data=await r.json();
+    if(!r.ok)throw Error(data.error||'Could not load or save status colours');
+    return data;
+}
+function rgbString(rgb){return 'rgb('+rgb[0]+','+rgb[1]+','+rgb[2]+')';}
+function updateColourSwatch(id){
+    const index=Number($('colour-'+id).value),option=palette[index];
+    if(option)$('swatch-'+id).style.backgroundColor=rgbString(option.rgb);
+}
+function setColourSelection(id,choice){
+    $('colour-'+id).value=String(choice);updateColourSwatch(id);
+}
+function colourChanged(id){
+    updateColourSwatch(id);previewOverride=id;
+    $('preview-status').textContent='Unsaved colour preview: '+colourStates[id].name;
+    $('colours-message').textContent='Unsaved changes - click Save colours to apply.';
+    redrawPreview();
+}
+async function loadColours(){
+    try{
+        const data=await colourRequest();
+        if(!Array.isArray(data.palette)||!Array.isArray(data.states)||data.states.length!==9 ||
+           data.states.some((state,i)=>state.id!==i || !Number.isInteger(state.colour) ||
+           state.colour<0||state.colour>=data.palette.length) || !Array.isArray(data.defaults) ||
+           data.defaults.length!==9 || data.defaults.some(x=>!Number.isInteger(x)||x<0||x>=data.palette.length))throw Error('Invalid status colours response');
+        palette=data.palette;colourStates=data.states;factoryColours=data.defaults;
+        const list=$('colour-list');list.replaceChildren();
+        for(const state of colourStates){
+            const row=document.createElement('div');row.className='colour-row';
+            const label=document.createElement('label');label.className='colour-label';label.textContent=state.name;label.htmlFor='colour-'+state.id;
+            const picker=document.createElement('div');picker.className='colour-picker';
+            const dot=document.createElement('span');dot.className='colour-swatch';dot.id='swatch-'+state.id;dot.setAttribute('aria-hidden','true');
+            const select=document.createElement('select');select.id='colour-'+state.id;select.name='state_'+state.id;
+            for(let j=0;j<palette.length;++j){const option=document.createElement('option');option.value=String(j);option.textContent=palette[j].name;select.append(option);}
+            select.value=String(state.colour);select.addEventListener('change',()=>colourChanged(state.id));
+            picker.append(dot,select);row.append(label,picker);list.append(row);
+        }
+        for(const state of colourStates)updateColourSwatch(state.id);
+        previewOverride=null;coloursLoaded=true;$('colours-save').disabled=false;
+        $('colours-message').textContent='All status colours loaded.';redrawPreview();
+    }catch(error){coloursLoaded=false;$('colours-save').disabled=true;$('colours-message').textContent=error.message;}
+}
+$('colours-defaults').addEventListener('click',()=>{
+    if(!coloursLoaded)return;
+    // Factory mappings mirror the original firmware, including shared shades.
+    for(const state of colourStates)setColourSelection(state.id,factoryColours[state.id]);
+    previewOverride=5;$('colours-message').textContent='Original colours selected - click Save colours to apply.';
+    $('preview-status').textContent='Original colour preview: '+colourStates[5].name;redrawPreview();
+});
+$('colours-form').addEventListener('submit',async e=>{
+    e.preventDefault();if(!coloursLoaded || $('colours-save').disabled)return;
+    const body=new URLSearchParams();
+    for(const state of colourStates)body.set('state_'+state.id,$('colour-'+state.id).value);
+    $('colours-save').disabled=true;$('colours-message').textContent='Saving status colours...';
+    try{
+        await colourRequest({method:'POST',headers:{'X-Mini-IPMI':'1','X-Confirm':'YES'},body});
+        previewOverride=null;
+        $('colours-message').textContent='Saved and applied to all status indicators.';
+        await pollStatusOnce();
+    }catch(err){$('colours-message').textContent=err.message;}
+    finally{$('colours-save').disabled=false;}
+});
+async function pollStatusOnce(){
+    try{
+        const r=await fetch('/api/status',{cache:'no-store',credentials:'same-origin'});
+        if(!r.ok)return;
+        const s=await r.json();if(Array.isArray(s.status_rgb) && s.status_rgb.length===3)previewColour=s.status_rgb;
+        if(s.status_text)$('preview-status').textContent='Current controller colour: '+s.status_text;
+        if(Number.isInteger(s.status_state))currentStatusIndex=s.status_state;
+        redrawPreview();
+    }catch(_){}
+}
+
+
+// Backups are deliberately credential-free and versioned for future releases.
+const backupPinFields=['profile','power','reset','pled','hdd','rgb','rgb_order','external_rgb','external_rgb_order','case_pled_out','on_brightness','off_brightness'];
+const backupThermalFields=['gpio_a','gpio_b','sensor_type_a','sensor_type_b','warning_c','critical_c','rise_tenths','auto_shutdown','protection_enabled'];
+function checkBackup(data){
+    if(!data||typeof data!=='object'||Array.isArray(data)||data.format!=='pc-mini-ipmi-config'||![2,3,4,5].includes(data.version)||
+       !data.pins||typeof data.pins!=='object'||Array.isArray(data.pins)||
+       Object.keys(data.pins).length!==(data.version===2?backupPinFields.length-1:backupPinFields.length) ||
+       backupPinFields.filter(k=>data.version!==2||k!=='case_pled_out').some(k=>!Number.isInteger(data.pins[k])||data.pins[k]<0||data.pins[k]>255)||
+       typeof data.device_name!=='string'||!data.device_name.length||new TextEncoder().encode(data.device_name).length>32||
+       !Array.isArray(data.status_colours)||data.status_colours.length!==9||
+       data.status_colours.some(n=>!Number.isInteger(n)||n<0||n>=15))throw Error('Invalid or unsupported backup. Expected PC Mini IPMI JSON version 2, 3, 4 or 5.');
+    if(data.version>=4){
+        const t=data.thermal,keys=data.version===4?backupThermalFields.slice(0,8):backupThermalFields;
+        if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(t).length!==keys.length||
+           keys.some(k=>!Number.isInteger(t[k])||t[k]<0||t[k]>255)||
+           ![0,1,...(data.version===5?[2]:[])].includes(t.sensor_type_a)||
+           ![0,1,...(data.version===5?[2]:[])].includes(t.sensor_type_b)||
+           !thermalPins.includes(t.gpio_a)||!thermalPins.includes(t.gpio_b)||
+           (t.sensor_type_a!==2 && t.sensor_type_b!==2 && t.gpio_a===t.gpio_b)||
+           t.warning_c<30||t.warning_c>100||t.critical_c<=t.warning_c+4||t.critical_c>110||
+           t.rise_tenths<5||t.rise_tenths>100||![0,1].includes(t.auto_shutdown)||
+           (data.version===5 && (![0,1].includes(t.protection_enabled)||
+             (t.auto_shutdown===1 && (t.protection_enabled===0 || (t.sensor_type_a===2 && t.sensor_type_b===2))))))
+            throw Error('Invalid sensor types, GPIOs or thermal settings in backup.');
+    }
+    return data;
+}
+$('config-file').addEventListener('change',()=>{
+    const file=$('config-file').files && $('config-file').files[0];
+    $('config-import').disabled=!file;
+    $('config-message').textContent=file?'Selected '+file.name+' - inspect the board wiring before restoring.':'Select a configuration file to restore.';
+});
+$('config-import').addEventListener('click',async()=>{
+    const file=$('config-file').files && $('config-file').files[0];
+    if(!file)return;
+    try{
+        if(file.size>16384)throw Error('Backup file exceeds 16 KB.');
+        const cfg=checkBackup(JSON.parse(await file.text()));
+        if(!confirm('Import this configuration and restart? Wrong GPIO mapping can damage connected hardware. Wi-Fi and web passwords are not changed.'))return;
+        const body=new URLSearchParams({format:cfg.format,version:String(cfg.version),device_name:cfg.device_name});
+        for(const key of backupPinFields){if(cfg.version===2 && key==='case_pled_out')continue;body.set(key,String(cfg.pins[key]));}
+        cfg.status_colours.forEach((value,i)=>body.set('state_'+i,String(value)));
+        if(cfg.version>=4)for(const key of (cfg.version===4?backupThermalFields.slice(0,8):backupThermalFields))body.set(key,String(cfg.thermal[key]));
+        $('config-import').disabled=true;$('config-message').textContent='Importing and validating settings...';
+        const res=await fetch('/api/config/import',{method:'POST',cache:'no-store',credentials:'same-origin',headers:{'X-Mini-IPMI':'1','X-Confirm':'YES'},body});
+        const reply=await res.json();if(!res.ok)throw Error(reply.error||'Import failed');
+        $('config-message').textContent='Configuration imported. Controller restarting; reloading in 15 seconds...';
+        setTimeout(()=>location.reload(),15000);
+    }catch(e){$('config-message').textContent=e.message;$('config-import').disabled=false;}
+});
+function secondsText(s){
+    if(!Number.isFinite(s)||s<0)return '--';
+    s=Math.floor(s);const days=Math.floor(s/86400),hours=Math.floor(s%86400/3600),min=Math.floor(s%3600/60);
+    return (days?days+'d ':'')+hours+'h '+String(min).padStart(2,'0')+'m';
+}
+async function loadHistory(){
+    try{
+        const r=await fetch('/api/power-history',{cache:'no-store',credentials:'same-origin'});
+        const data=await r.json();if(!r.ok)throw Error(data.error||'History request failed');
+        if(!Array.isArray(data.events))throw Error('Invalid history response');
+        $('controller-uptime').textContent=secondsText(data.controller_uptime_s);
+        $('pc-uptime').textContent=data.pc_observed_on?secondsText(data.pc_observed_uptime_s):'PC off';
+        $('history-total').textContent=data.events.length+' / '+data.capacity;
+        const body=$('history-rows');body.replaceChildren();
+        for(const item of data.events.slice().reverse().slice(0,12)){
+            const row=document.createElement('tr');
+            const fields=[item.utc||'Boot '+item.boot+' / '+secondsText(item.uptime_s),item.event,
+                          item.event==='PC_OFF'?secondsText(item.session_s):'--',item.detail];
+            for(const value of fields){const td=document.createElement('td');td.textContent=String(value);row.append(td);}
+            body.append(row);
+        }
+        if(!data.events.length){const row=document.createElement('tr');const cell=document.createElement('td');cell.colSpan=4;cell.textContent='No events yet';row.append(cell);body.append(row);}
+        $('history-message').textContent=!data.storage_ok?'Persistent history paused to protect NVS space for Matter and saved settings. Existing events are still available.':data.time_synced?'UTC clock synchronised. Export CSV for all '+data.events.length+' saved events.':'No NTP time yet; CSV includes boot numbers and uptime offsets.';
+    }catch(error){$('history-message').textContent='History unavailable: '+error.message;}
+}
+$('history-refresh').addEventListener('click',loadHistory);
+
+initialisePreview();load();loadDeviceName();loadColours();pollStatus();loadHistory();
+
+
+// Thermistor configuration is separate from the GPIO record, so upgrades keep existing pins.
+const thermalPins=[1,2,4,5,6,7,8,9,10];
+async function thermalRequest(url,options={}){
+ const r=await fetch(url,{cache:'no-store',credentials:'same-origin',...options});
+ const data=await r.json();if(!r.ok)throw Error(data.error||'Thermal request failed');return data;
+}
+async function thermalLoad(){
+ try{
+  const d=await thermalRequest('/api/thermal');
+  for(const id of ['gpio_a','gpio_b'])fill(id,thermalPins,d[id]);
+  for(const id of ['warning_c','critical_c','sensor_type_a','sensor_type_b'])$(id).value=String(d[id]);
+  $('rise_tenths').value=(d.rise_tenths/10).toFixed(1);
+  $('auto_shutdown').value=d.auto_shutdown?'1':'0';
+  $('protection_enabled').value=d.protection_enabled?'1':'0';
+  $('thermal-message').textContent=d.pin_conflict?'Thermal pins conflict with current GPIO mapping. Choose unused ADC1 pins and save.':!d.protection_enabled?'GPU temperature monitoring disabled. Existing emergency lockouts remain enforced.':d.sensor_type_a===2&&d.sensor_type_b===2?'Monitoring on, but no sensors enabled. Choose a thermistor type for at least one channel.':d.outputs_enabled?'Automatic shutdown can be enabled after safe hardware testing.':'Power outputs or PLED are not enabled in Config.h; warning-only mode available.';
+ }catch(e){$('thermal-message').textContent=e.message}
+}
+$('protection_enabled').addEventListener('change',()=>{
+ if($('protection_enabled').value==='0')$('auto_shutdown').value='0'; // disarming follows monitoring Off
+});
+$('thermal-form').addEventListener('submit',async e=>{
+ e.preventDefault();
+ try{
+  const w=Number($('warning_c').value),c=Number($('critical_c').value),r=Number($('rise_tenths').value);
+  const a=Number($('gpio_a').value),b=Number($('gpio_b').value),shutdown=$('auto_shutdown').value==='1',enabled=$('protection_enabled').value==='1';
+  const typeA=Number($('sensor_type_a').value),typeB=Number($('sensor_type_b').value);
+  if(![typeA,typeB].every(n=>Number.isInteger(n)&&[0,1,2].includes(n)))throw Error('Select a supported thermistor type or Disabled for each sensor.');
+  if(shutdown && (!enabled || (typeA===2&&typeB===2)))throw Error('Enable monitoring and configure at least one sensor before enabling automatic shutdown.');
+  if(enabled && typeA!==2 && typeB!==2 && a===b)throw Error('Choose different pins for enabled sensors.');
+  if(!Number.isInteger(w)||!Number.isInteger(c)||w<30||w>100||c<=w+4||c>110)throw Error('Critical must exceed warning by at least 5°C.');
+  if(!Number.isFinite(r)||r<0.5||r>10)throw Error('Rise warning must be between 0.5 and 10°C/s.');
+  const fields=new URLSearchParams({gpio_a:String(a),gpio_b:String(b),sensor_type_a:String(typeA),sensor_type_b:String(typeB),warning_c:String(w),critical_c:String(c),rise_tenths:String(Math.round(r*10)),auto_shutdown:shutdown?'1':'0',protection_enabled:enabled?'1':'0'});
+  if(!confirm(shutdown?'ENABLE EXPERIMENTAL AUTOMATIC RESET + FORCE-OFF? Verify all hardware and test with no valuable load first.':'Save thermal sensing configuration and restart the controller?'))return;
+  await thermalRequest('/api/thermal',{method:'POST',headers:{'X-Mini-IPMI':'1','X-Confirm':'YES'},body:fields});
+  $('thermal-message').textContent='Saved; restarting controller…';
+ }catch(err){$('thermal-message').textContent=err.message}
+});
+async function refreshThermalLockout(){
+ try{
+  const r=await fetch('/api/status',{cache:'no-store',credentials:'same-origin'});if(!r.ok)throw Error('Unavailable');
+  const d=await r.json();$('thermal-lockout-message').textContent=d.thermal_latched?'ALARM LATCHED — PC cannot be restarted until safely cleared.':d.thermal_level==='critical'?'Critical temperature detected.':d.thermal_level==='disabled'?'GPU monitoring is disabled.':d.thermal_level==='no_sensors'?'No sensors configured — protection inactive.':'Thermal state: '+d.thermal_level;
+  $('thermal-clear').disabled=!d.thermal_latched && d.thermal_level!=='critical';
+ }catch(e){$('thermal-lockout-message').textContent=e.message}
+ setTimeout(refreshThermalLockout,4000);
+}
+$('thermal-clear').addEventListener('click',async()=>{
+ if(!confirm('Only clear after inspecting the connector and confirming the PC is OFF and cool. Clear thermal restart lockout?'))return;
+ try{await thermalRequest('/api/thermal/clear',{method:'POST',headers:{'X-Mini-IPMI':'1','X-Confirm':'YES'}});$('thermal-lockout-message').textContent='Alarm cleared.';}catch(e){$('thermal-lockout-message').textContent=e.message}
+});
+thermalLoad();refreshThermalLockout();
+</script></main></body></html>
