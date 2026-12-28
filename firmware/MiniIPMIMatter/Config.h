@@ -8,7 +8,7 @@ constexpr char WEB_USERNAME[] = "admin";
 constexpr char WEB_PASSWORD[] = "CHANGE_ME"; // Choose at least 12 characters.
 constexpr char DEVICE_HOSTNAME[] = "pc-ipmi";
 constexpr char DEVICE_NAME[] = "PC Mini IPMI";
-constexpr char FIRMWARE_VERSION[] = "0.4.6-cables-preview";
+constexpr char FIRMWARE_VERSION[] = "0.4.7-thermal-preview";
 
 // GPIO defaults and board profiles are in PinSettings.h. Change them in /settings.
 // Power/reset are active HIGH optocoupler LED drivers; fit series resistors.

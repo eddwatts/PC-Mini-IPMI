@@ -76,6 +76,45 @@ int main(){
     for(unsigned n=1;n<=3;++n)m.update(1650,0,n*500,t);
     m.update(440,0,2000,t);m.update(440,0,2500,t);
     assert(m.emergency && m.level==ipmi::ThermalLevel::Critical);
+    // Open circuit after a last valid 68 C is a critical monitoring loss.
+    ipmi::setThermalOptions(t,true,true);
+    t.warningC=55;t.criticalC=70;t.sensorTypeA=ipmi::THERMISTOR_B3950;
+    auto adcFor=[](float target)->unsigned{
+      unsigned best=75;float diff=1e6f;
+      for(unsigned mv=76;mv<2990;++mv){
+        const float c=ipmi::ntcCelsius(mv);
+        if(std::isfinite(c)&&std::abs(c-target)<diff){diff=std::abs(c-target);best=mv;}
+      }return best;
+    };
+    ipmi::ThermalMonitor hotThenOpen;
+    const unsigned at68=adcFor(68.0f);
+    for(unsigned n=1;n<=3;++n)hotThenOpen.update(at68,0,n*500,t);
+    assert(hotThenOpen.level==ipmi::ThermalLevel::Warning);
+    hotThenOpen.update(3100,0,2000,t);
+    hotThenOpen.update(3100,0,2500,t);
+    assert(!hotThenOpen.emergency);
+    hotThenOpen.update(3100,0,3000,t);
+    assert(hotThenOpen.probes[0].faultWhileHot);
+    assert(hotThenOpen.level==ipmi::ThermalLevel::Critical && hotThenOpen.emergency);
+    for(unsigned n=7;n<=9;++n)hotThenOpen.update(adcFor(33),0,n*500,t);
+    assert(hotThenOpen.probes[0].state==ipmi::ProbeState::Active);
+    assert(!hotThenOpen.probes[0].faultWhileHot);
+    assert(hotThenOpen.emergency); // persistent incident until manually cleared
+    // A cold probe failing still raises FAULT but not an unverified shutdown.
+    ipmi::ThermalMonitor coldThenOpen;
+    for(unsigned n=1;n<=3;++n)coldThenOpen.update(adcFor(35),0,n*500,t);
+    for(unsigned n=4;n<=6;++n)coldThenOpen.update(3100,0,n*500,t);
+    assert(coldThenOpen.level==ipmi::ThermalLevel::Fault && !coldThenOpen.emergency);
+    // Sustained 100 C/min must warn BEFORE reaching the 55 C absolute limit.
+    ipmi::ThermalMonitor rising;
+    for(unsigned n=1;n<=22;++n){
+      const float temp=30.0f+float(n-1)*(100.0f/120.0f); // 0.5 s steps
+      rising.update(adcFor(temp),0,n*500,t);
+    }
+    assert(rising.probes[0].tempC<55.0f);
+    assert(rising.level==ipmi::ThermalLevel::Warning);
+    // The 12-byte settings layout is still the old NVS layout.
+    assert(sizeof(ipmi::ThermalSettings)==12);
     ipmi::setThermalOptions(t,false,false);
     m.update(440,0,3000,t);
     assert(!m.emergency && m.level==ipmi::ThermalLevel::Disabled);

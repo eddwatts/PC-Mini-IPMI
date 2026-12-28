@@ -1,4 +1,4 @@
-# GitHub release draft — v0.4.6-preview.1
+# GitHub release draft — v0.4.7-preview.1
 
 **PC Mini IPMI** — an ESP32-S3 PC front-panel controller with local web
 management, optional Matter functionality and two independently monitored GPU
@@ -6,7 +6,7 @@ power-cable temperature probes.
 
 ## In this release candidate
 
-- Firmware source v0.4.6 with the first-boot NVS unlock fix and read-only
+- Firmware source v0.4.7 with the first-boot NVS unlock fix and read-only
   `THERMAL_DATA?` command for optional cable telemetry.
 - Rev N 75 × 55 mm KiCad PCB, footprint library, layout image and an included
   KiCad 10.0.6 DRC report showing no reported violations or unconnected pads.

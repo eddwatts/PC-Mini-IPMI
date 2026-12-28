@@ -9,5 +9,5 @@ int main(){
  probe.tempC=NAN;assert(ipmi::cableTenths(probe,true)==-1);
  probe.tempC=-2.0f;assert(ipmi::cableTenths(probe,true)==-1);
  probe.state=ipmi::ProbeState::Fault;probe.tempC=55.0f;
- assert(ipmi::cableTenths(probe,true)==-1);
+ assert(ipmi::cableTenths(probe,true)==-2);
 }

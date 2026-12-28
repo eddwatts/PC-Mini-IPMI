@@ -26,7 +26,7 @@ struct ThermalSettings {
     uint32_t magic=0x49505431; // IPT1, versioned, separate NVS namespace
     uint8_t gpioA=1,gpioB=2;
     uint8_t warningC=55,criticalC=70;
-    uint8_t riseTenthsCPerSec=20; // early warning at >=2 C/s, no shutdown from rise alone
+    uint8_t riseTenthsCPerSec=3; // default sustained rise warning 0.3 C/s (18 C/min); no shutdown from rise alone
     // Bit 0 = experimental automatic shutdown; bit 1 = monitoring disabled.
     // Older NVS records stored autoShutdown=0/1 here, so they remain valid
     // with monitoring enabled and their existing shutdown setting preserved.
@@ -48,7 +48,7 @@ inline const char *thermalSettingsError(const ThermalSettings &t,const PinSettin
        (thermalAutoShutdown(t) && (!thermalProtectionEnabled(t) ||
           (t.sensorTypeA==THERMISTOR_DISABLED && t.sensorTypeB==THERMISTOR_DISABLED))) ||
        t.warningC<30 || t.warningC>100 || t.criticalC<=t.warningC+4 ||
-       t.criticalC>110 || t.riseTenthsCPerSec<5 || t.riseTenthsCPerSec>100)
+       t.criticalC>110 || t.riseTenthsCPerSec<1 || t.riseTenthsCPerSec>100)
         return "Invalid thermal settings or temperature thresholds";
     const bool a=thermalProtectionEnabled(t) && t.sensorTypeA!=THERMISTOR_DISABLED;
     const bool b=thermalProtectionEnabled(t) && t.sensorTypeB!=THERMISTOR_DISABLED;
@@ -79,8 +79,11 @@ struct ThermalProbe {
     float previousC=NAN;
     uint32_t previousAt=0;
     uint8_t validStreak=0,invalidStreak=0,criticalStreak=0;
-    bool everActive=false;
-    void observe(uint32_t mv,uint32_t now,uint8_t critical,uint8_t sensorType) {
+    bool everActive=false, faultWhileHot=false;
+    float lastGoodC=NAN;
+    float quickAnchorC=NAN, slowAnchorC=NAN;
+    uint32_t quickAnchorAt=0,slowAnchorAt=0, riseHoldUntil=0;
+    void observe(uint32_t mv,uint32_t now,uint8_t warning,uint8_t critical,uint8_t sensorType) {
         // A disabled or intentionally absent probe is not a fault.
         if(sensorType==THERMISTOR_DISABLED){*this=ThermalProbe{};state=ProbeState::Disabled;return;}
         lastMillivolts=mv>65535?65535:uint16_t(mv);
@@ -91,18 +94,42 @@ struct ThermalProbe {
             if(invalidStreak>=3) {
                 // An explicitly configured sensor is expected to be fitted,
                 // even at startup. Only a disabled channel is intentionally absent.
+                // A failed probe after reaching the warning threshold is a
+                // critical *loss of protection*, not merely an offline sensor.
+                // Keep lastGoodC until healthy readings are re-established.
+                if(everActive && isfinite(lastGoodC) && lastGoodC>=float(warning))
+                    faultWhileHot=true;
                 state=ProbeState::Fault;
                 tempC=NAN;riseCps=0;previousC=NAN;previousAt=0;
+                quickAnchorC=slowAnchorC=NAN; quickAnchorAt=slowAnchorAt=0;
             }
             return;
         }
         invalidStreak=0;
         if(validStreak<255)++validStreak;
         if(validStreak<3)return; // 3 successive valid samples to auto-detect
-        if(state!=ProbeState::Active){state=ProbeState::Active;previousC=NAN;previousAt=0;}
+        if(state!=ProbeState::Active){
+            state=ProbeState::Active;previousC=NAN;previousAt=0;
+            // A repaired probe no longer has an ongoing fault. The emergency
+            // is still latched separately until an explicit safe acknowledgement.
+            faultWhileHot=false;
+            quickAnchorC=slowAnchorC=NAN;quickAnchorAt=slowAnchorAt=0;
+        }
         everActive=true;
-        riseCps=(isfinite(previousC) && previousAt && uint32_t(now-previousAt)>=100)
-            ?(c-previousC)*1000.0f/float(uint32_t(now-previousAt)):0.0f;
+        lastGoodC=c;
+        // 5-second detection catches fast rises before absolute temperature
+        // limits; a separate 30-second window detects slower sustained drift.
+        // Both use elapsed millis rather than assuming samples arrive on time.
+        float quick=0.0f,slow=0.0f;
+        if(quickAnchorAt && uint32_t(now-quickAnchorAt)>=5000u){
+            quick=(c-quickAnchorC)*1000.0f/float(uint32_t(now-quickAnchorAt));
+            quickAnchorC=c;quickAnchorAt=now;
+        } else if(!quickAnchorAt){quickAnchorC=c;quickAnchorAt=now?now:1;}
+        if(slowAnchorAt && uint32_t(now-slowAnchorAt)>=30000u){
+            slow=(c-slowAnchorC)*1000.0f/float(uint32_t(now-slowAnchorAt));
+            slowAnchorC=c;slowAnchorAt=now;
+        } else if(!slowAnchorAt){slowAnchorC=c;slowAnchorAt=now?now:1;}
+        riseCps=quick>slow?quick:slow;
         previousC=tempC=c;previousAt=now;
         if(c>=critical){if(criticalStreak<255)++criticalStreak;}
         else criticalStreak=0;
@@ -117,18 +144,21 @@ struct ThermalMonitor {
             for(auto &p:probes){p=ThermalProbe{};p.state=ProbeState::Disabled;}
             level=ThermalLevel::Disabled;emergency=false;return;
         }
-        probes[0].observe(aMv,now,settings.criticalC,settings.sensorTypeA);
-        probes[1].observe(bMv,now,settings.criticalC,settings.sensorTypeB);
+        probes[0].observe(aMv,now,settings.warningC,settings.criticalC,settings.sensorTypeA);
+        probes[1].observe(bMv,now,settings.warningC,settings.criticalC,settings.sensorTypeB);
         bool have=false, warn=false, fault=false,critical=false;
         for(auto &p:probes) {
             // Near-zero ADC after a previously working probe may indicate
             // extreme heating OR a short. Both warrant an emergency response.
             if(p.everActive && p.lastMillivolts<75)critical=true;
+            if(p.faultWhileHot)critical=true;
             if(p.state==ProbeState::Fault)fault=true;
             if(p.state!=ProbeState::Active)continue;
             have=true;
-            if(p.tempC>=settings.warningC || p.riseCps>=settings.riseTenthsCPerSec/10.0f)
-                warn=true;
+            if(p.riseCps>=settings.riseTenthsCPerSec/10.0f)
+                p.riseHoldUntil=now+10000u; // prevent alarm blinking between trend windows
+            if(p.tempC>=settings.warningC ||
+               (p.riseHoldUntil && int32_t(p.riseHoldUntil-now)>0))warn=true;
             if(p.criticalStreak>=2)critical=true;
         }
         if(critical)emergency=true;

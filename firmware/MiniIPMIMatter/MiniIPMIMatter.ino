@@ -374,8 +374,8 @@ void processSerialLine(char *line) {
             unsigned(stats.namespace_count));
         else Serial.printf("NVS_STATS_ERROR: %s\n",esp_err_to_name(err));
     } else if(!strcmp(line,"THERMAL_DATA?")) {
-        // Read-only, optional service query. -1 means disconnected, disabled,
-        // faulty or not yet stable. Never report the last stale reading.
+        // Read-only service query. -1 = absent/disabled, -2 = sensor fault.
+        // Neither sends a stale numeric temperature.
         const bool enabled=thermalInputsOk && ipmi::thermalProtectionEnabled(thermalConfig);
         Serial.printf("MINI_IPMI_CABLES|V:1|A:%ld|B:%ld\n",
             ipmi::cableTenths(thermalMonitor.probes[0],enabled),

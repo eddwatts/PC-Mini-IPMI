@@ -38,7 +38,7 @@ See [firmware notes](docs/MINI_IPMI_FIRMWARE.md) and [getting started](docs/GETT
 5. Confirm a short button press and a long forced-off hold on the test motherboard, including the case where PC Lock blocks power-on but **must not block power-off** while the PC is already on.
 6. Only then connect the motherboard and front-panel cabling. Power off and unplug the PC before changing wiring or slide-switch mode.
 
-## Optional GPU-cable telemetry over USB (firmware 0.4.6 preview)
+## Optional GPU-cable telemetry over USB (firmware 0.4.7 preview)
 
 After the Windows service has verified Mini IPMI's USB identity, it may issue a
 read-only `THERMAL_DATA?` command. Mini IPMI replies with the two NTC probe
@@ -62,3 +62,7 @@ The optional [PC Stats Display](https://github.com/eddwatts/PC-Stats-Display) pr
 **Development / hardware-review release.** This source is supplied for technical inspection and bench testing. The optional PSU-trip circuit must be designed so an ESP32 reboot, power loss or failed relay cannot create an unsafe condition. Never wire ESP32 GPIO directly to motherboard front-panel signalling in place of the intended isolation.
 
 Original software code is released under [MIT](LICENSE), consistent with the related EmojiPad project. **Confirm and publish a separate hardware-licensing decision** before describing the PCB designs as openly licensed for reuse. Third-party components retain their own terms.
+
+### Cable sensor safety update (0.4.7 preview)
+
+A sensor fault after a last valid temperature at/above the configured warning threshold is elevated to critical; newly configured rise-warning defaults detect sustained trends rather than only sudden per-sample jumps. `THERMAL_DATA?` sends `-1` for unavailable and `-2` for faulty probes, allowing updated PC Stats displays to show red `FAULT` indicators. See [read-only cable telemetry](docs/USB_CABLE_TELEMETRY.md). Auto-shutdown is **disabled by default** and must only be armed after physical validation; existing stored thermal settings are preserved.
