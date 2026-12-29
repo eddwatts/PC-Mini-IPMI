@@ -1,4 +1,4 @@
-/* PC Mini IPMI v0.4.6-cables-preview — ESP32-S3, Arduino-ESP32 3.3.12.
+/* PC Mini IPMI v0.4.8-matter-preview.7 — ESP32-S3, Arduino-ESP32 3.3.12.
  * Native USB CDC accepts Scarab telemetry and the Mini IPMI discovery probe.
  * Optional, default-DISABLED experimental thermal shutdown. Test before wiring PC.
  */
@@ -6,16 +6,17 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <ESPmDNS.h>
-#include <Update.h>
 #include <Preferences.h>
 #include "CableTelemetry.h"
+#include <nvs.h>
 #include <nvs_flash.h> // NVS? USB diagnostics and persistent history storage
 #include <time.h>
 #include <Matter.h>
+#include <esp32-hal-bt.h>
+#include <app/server/Server.h>
 #include <esp_timer.h>
 #include <esp_random.h>
 #include <esp_ota_ops.h>
-#include <esp_app_format.h>
 #include <soc/gpio_reg.h>
 #include <soc/soc.h>
 #include <freertos/queue.h>
@@ -30,7 +31,9 @@
 #include "PowerPolicy.h"
 #include "CasePowerButton.h"
 #include "Dashboard.h"
-#include "GzipWeb.h"
+#include "GzipSocketWeb.h"
+#include "MemoryDiagnostics.h"
+#include "JsonChunks.h"
 #include "PinSettings.h"
 #include "FeedbackPolicy.h"
 #include "IdentifyPolicy.h"
@@ -64,6 +67,8 @@ bool setupActive=false,setupRequestedAtBoot=false,stationNetworkReady=false;
 void printSetupDiagnostic();
 void pollFeedback(uint32_t now);
 void requestSetupMode();
+void setupWeb();
+void requestMatterOffSerial();
 WebServer server(80);
 ipmi::Telemetry telemetry;
 ipmi::LineReceiver<768> serialLines;
@@ -71,7 +76,7 @@ char cpuName[128]="", gpuName[128]="", identityHash[9]="00000000";
 char lastIp[24]="";
 uint32_t rejectedPackets=0, serialLastByte=0;
 ipmi::PasswordResetChallenge passwordResetChallenge;
-bool configOk=false, wifiConfigOk=false, wifiStarted=false, fsOk=false;
+bool configOk=false, wifiConfigOk=false, wifiStarted=false;
 int wifiBeginResult=0;
 unsigned wifiAttempts=0;
 int wifiLastError=0;
@@ -95,12 +100,10 @@ portMUX_TYPE outputMux=portMUX_INITIALIZER_UNLOCKED;
 std::atomic<bool> relayActive{false};
 ipmi::CasePowerButton casePowerButton(CASE_POWER_DEBOUNCE_MS);
 bool casePowerInputReady=false;
-// GPIO11 must not be mapped to an existing output, PLED/HDD or RGB signal.
-// NTC inputs are ADC1 only (GPIO1..10), so do not overlap GPIO11.
+// The stored pin map is validated before any pin is configured.
 inline bool casePowerPinAvailable(const ipmi::PinSettings &s) {
-    const unsigned used[]={s.power,s.reset,s.pled,s.hdd,s.rgb,s.externalRgb,s.casePled};
-    for(unsigned pin:used)if(pin==CASE_POWER_INPUT_GPIO)return false;
-    return true;
+    return s.casePower && s.casePower!=10 && ipmi::externalPin(s.casePower,s.profile) &&
+           !ipmi::outputOrSenseUses(s,s.casePower);
 }
 
 enum class ActionKind {None,Power,Reset,ForceOff};
@@ -228,23 +231,36 @@ ipmi::DutySample hddSnapshot() {
     if(!hddRunning || uint64_t(esp_timer_get_time())-hddSampleAt>uint64_t(HDD_WINDOW_MS)*3000)result.valid=false;
     portEXIT_CRITICAL(&hddMux);return result;
 }
+#include "MatterLifecycleState.h"
+
 void printWifiDiagnostic() {
     Serial.printf("\nMINI_IPMI_WIFI_BEGIN|V:%s\n",FIRMWARE_VERSION);
     Serial.printf("Wi-Fi status: %d; attempts: %u\n",WiFi.status(),wifiAttempts);
     Serial.printf("MAC: %s\nIP: %s\nGateway: %s\n",WiFi.macAddress().c_str(),WiFi.localIP().toString().c_str(),WiFi.gatewayIP().toString().c_str());
     Serial.printf("Web login configured: %s\n",configOk?"yes":"no");
-    Serial.printf("Flash: %u bytes; PSRAM: %u bytes; browser OTA: %s\n",static_cast<unsigned>(ESP.getFlashChipSize()),static_cast<unsigned>(ESP.getPsramSize()),fsOk?"available":"no second OTA slot");
-    Serial.printf("Matter started: %s; paired: %s\n",matterStarted?"yes":"no",matterStarted && Matter.isDeviceCommissioned()?"yes":"no");
+    Serial.printf("Flash: %u bytes; PSRAM: %u bytes; USB update: available; flash layout: ipmi-single-v1\n",static_cast<unsigned>(ESP.getFlashChipSize()),static_cast<unsigned>(ESP.getPsramSize()));
+    Serial.printf("Matter started: %s; paired: %s; pairing boot: %s; web: %s\n",matterStarted?"yes":"no",matterOperational.load()?"yes":"no",matterInPairingBoot()?"yes":"no",webStarted?"yes":"no");
+    Serial.printf("Matter fabric confirmed: %s; discovery grace: %s; remaining: %lu s\n",
+        matterFabricConfirmed.load()?"yes":"no",matterSettling?"yes":"no",
+        static_cast<unsigned long>((matterSettleRemainingMs(millis())+999U)/1000U));
     Serial.printf("Arduino station ready: %s\n",stationNetworkReady?"yes":"no");
     Serial.printf("Setup Wi-Fi: %s; send SETUP? for details\n",setupActive?"active":"inactive");
+    printWebHeapDiagnostic("WIFI?");
+    printMemoryDiagnostic();
     Serial.println("MINI_IPMI_WIFI_END");
 }
 void printMatterDiagnostic() {
-    if(!matterStarted){Serial.println("MATTER_NOT_STARTED");return;}
-    Serial.printf("MATTER_BEGIN|Paired:%s\n",Matter.isDeviceCommissioned()?"yes":"no");
-    if(!Matter.isDeviceCommissioned()) {
-        Serial.printf("Pairing code: %s\nQR URL: %s\n",Matter.getManualPairingCode().c_str(),Matter.getOnboardingQRCodeUrl().c_str());
-    }
+    Serial.printf("MATTER_BEGIN|Started:%s|Paired:%s|Pairing:%s\n",matterStarted?"yes":"no",matterOperational.load()?"yes":"no",matterInPairingBoot()?"yes":"no");
+    if(matterSettling) {
+        Serial.printf("Fabric confirmed; HTTP off during discovery grace; restore web in %lu s (when network/heap ready, no reboot).\n",
+            static_cast<unsigned long>((matterSettleRemainingMs(millis())+999U)/1000U));
+    } else if(matterInPairingBoot() && !matterFabricConfirmed.load()) {
+        char code[12];if(ipmi::matterManualCode(matterBootCredentials,code))Serial.printf("Pairing code: %s\n",code);
+        Serial.printf("Transport: %s; remaining: %lu seconds; MATTER OFF cancels.\n",
+           matterBootIntent==ipmi::MatterIntent::PairBle?"Bluetooth-assisted":"Wi-Fi only",
+           static_cast<unsigned long>(ipmi::matterExpired(millis(),matterBootAt)?0:(ipmi::MATTER_PAIR_WINDOW_MS-uint32_t(millis()-matterBootAt))/1000));
+    } else if(!matterOperational.load())Serial.println("Matter disabled; open the dashboard pairing panel to prepare a new code.");
+    else Serial.println("Matter is paired; MATTER OFF disables it without deleting the fabric.");
     Serial.println("MATTER_END");
 }
 void startWifiAttempt(uint32_t now) {
@@ -256,7 +272,7 @@ void startWifiAttempt(uint32_t now) {
 
 void pollCasePowerButton(uint32_t now) {
     if(!casePowerInputReady)return;
-    const bool pressed=digitalRead(CASE_POWER_INPUT_GPIO)==LOW;
+    const bool pressed=digitalRead(pinConfig.casePower)==LOW;
     // PC Lock is a START inhibit, not a SHUTDOWN inhibit. Use the optically
     // isolated motherboard PLED, never Windows telemetry, to confirm PC ON.
     // Off/unknown/transitional => do not allow a *new* press while locked.
@@ -355,6 +371,7 @@ void confirmPasswordReset(const char *confirmation) {
 static bool usbWasConnected = false;
 static bool usbTelemetrySeen = false;
 static uint32_t lastUsbHelloAt = 0;
+#include "NvsDiagnostics.h"
 void processSerialLine(char *line) {
     // Application-level identity for Windows USB discovery.  The S3 hardware
     // USB-Serial/JTAG descriptors are fixed and cannot name this sketch.
@@ -366,13 +383,10 @@ void processSerialLine(char *line) {
         Serial.printf("SCARAB_CLIENT_OK|H:%s|V:%s|N:%s\n",identityHash,FIRMWARE_VERSION,DEVICE_NAME);
     } else if(!strcmp(line,"WIFI?") || !strcmp(line,"IP?")) {
         printWifiDiagnostic();
+    } else if(!strcmp(line,"MEM?")) {
+        printMemoryDiagnostic();
     } else if(!strcmp(line,"NVS?")) {
-        nvs_stats_t stats{};
-        const esp_err_t err=nvs_get_stats("nvs",&stats);
-        if(err==ESP_OK)Serial.printf("NVS_STATS: used=%u free=%u total=%u namespaces=%u\n",
-            unsigned(stats.used_entries),unsigned(stats.free_entries),unsigned(stats.total_entries),
-            unsigned(stats.namespace_count));
-        else Serial.printf("NVS_STATS_ERROR: %s\n",esp_err_to_name(err));
+        printNvsDiagnostic();
     } else if(!strcmp(line,"THERMAL_DATA?")) {
         // Read-only service query. -1 = absent/disabled, -2 = sensor fault.
         // Neither sends a stale numeric temperature.
@@ -405,6 +419,8 @@ void processSerialLine(char *line) {
         passwordResetChallenge.cancel();Serial.println("PASSWORD_RESET_CANCELLED");
     } else if(!strcmp(line,"MATTER?")) {
         printMatterDiagnostic();
+    } else if(!strcmp(line,"MATTER OFF") || !strcmp(line,"MATTER CANCEL")) {
+        requestMatterOffSerial();
     } else if(!strncmp(line,"NAME_CPU=",9)) {
         ipmi::copyText(cpuName,sizeof(cpuName),line+9);
     } else if(!strncmp(line,"NAME_GPU=",9)) {
@@ -414,7 +430,7 @@ void processSerialLine(char *line) {
         for(size_t i=0;valid && i<8;++i) valid=isxdigit(static_cast<unsigned char>(p[i]));
         if(valid) memcpy(identityHash,p,9);
     } else if(!strncmp(line,"FW_",3)) {
-        Serial.println("FW_ERR:UNSUPPORTED_USE_WEB_OTA");
+        Serial.println("FW_ERR:UNSUPPORTED_USE_USB_FLASHER");
     } else if(!strncmp(line,"IMG_",4)) {
         Serial.println("IMG_ERR:UNSUPPORTED");
     } else if(!strncmp(line,"CPU:",4)) {
@@ -475,8 +491,8 @@ ipmi::FeedbackStatus currentFeedback(uint32_t now) {
         return {ipmi::FeedbackState::ThermalWarning,{255,185,0},true};
     return ipmi::applyStatusColours(ipmi::feedbackStatus(restartAt!=0,otaBusy,
         relayActive || ipmi::recentAction(haveAction,now,lastAction),
-        WiFi.status()==WL_CONNECTED,matterStarted,
-        matterStarted && Matter.isDeviceCommissioned(),telemetry.fresh(now,TELEMETRY_TIMEOUT_MS),
+        WiFi.status()==WL_CONNECTED,matterStarted || matterInPairingBoot(),
+        matterOperational.load(),telemetry.fresh(now,TELEMETRY_TIMEOUT_MS),
         setupActive,hardwareState(now)),colourConfig);
 }
 String jsonValue(float v) {return isfinite(v) && v>=0?String(v,2):String("null");}
@@ -502,7 +518,7 @@ void sendStatus() {
     uint32_t now=millis(); bool fresh=telemetry.fresh(now,TELEMETRY_TIMEOUT_MS);
     auto hw=hardwareState(now);
     const auto feedback=currentFeedback(now);
-    String out;out.reserve(2200);
+    String out;out.reserve(2600);
     out="{\"firmware\":"+jsonText(FIRMWARE_VERSION)+",\"device\":"+jsonText(deviceName.c_str());
     out+=",\"hardware\":"+jsonText(ipmi::powerName(hw));
     out+=",\"status_text\":"+jsonText(ipmi::feedbackName(feedback.state));
@@ -514,13 +530,14 @@ void sendStatus() {
     out+=",\"hdd_percent\":"+(hdd.valid?jsonValue(hdd.percent):String("null"));
     out+=",\"hdd_pulses\":"+(hdd.valid?String(hdd.pulses):String("null"));
     out+=",\"hdd_window_ms\":"+(hdd.valid?String(hdd.windowUs/1000.0f,2):String("null"));
-    out+=",\"matter_enabled\":"+String(ENABLE_MATTER?"true":"false");
+    out+=",\"matter_enabled\":"+String(matterOperational.load()?"true":"false");
+    out+=",\"matter_supported\":"+String(ENABLE_MATTER?"true":"false");
     out+=",\"matter_started\":"+String(matterStarted?"true":"false");
-    out+=",\"matter_paired\":"+String(matterStarted && Matter.isDeviceCommissioned()?"true":"false");
-    out+=",\"matter_control_enabled\":"+String(ENABLE_MATTER_POWER_CONTROL && ENABLE_POWER_CONTROL && ENABLE_PLED && !setupActive?"true":"false");
+    out+=",\"matter_paired\":"+String(matterOperational.load()?"true":"false");
+    out+=",\"matter_control_enabled\":"+String(matterOperational.load() && ENABLE_MATTER_POWER_CONTROL && ENABLE_POWER_CONTROL && ENABLE_PLED && !setupActive?"true":"false");
     out+=",\"maintenance\":"+String(otaBusy || restartAt?"true":"false");
     out+=",\"matter_recovery_exposed\":"+String(EXPOSE_MATTER_RECOVERY?"true":"false");
-    out+=",\"flash_bytes\":"+String(ESP.getFlashChipSize())+",\"psram_bytes\":"+String(ESP.getPsramSize());
+    appendMemoryJson(out);
     out+=",\"agent\":"+String(fresh?"true":"false");
     out+=",\"telemetry_age_ms\":"+(telemetry.received?String(uint32_t(now-telemetry.lastUpdate)):String("null"));
     char uptimeText[24];snprintf(uptimeText,sizeof(uptimeText),"%llu",static_cast<unsigned long long>(controllerUptimeMs/1000));
@@ -561,20 +578,21 @@ void sendStatus() {
     out+=",\"case_power_pressed\":"+String(casePowerInputReady && casePowerButton.pressed()?"true":"false");
     out+=",\"case_power_forwarding\":"+String(casePowerInputReady && casePowerButton.forwarding()?"true":"false");
     out+=",\"lockout_ms\":"+String(lockoutRemaining(now));
-    out+=",\"rejected_packets\":"+String(rejectedPackets)+",\"ota_available\":"+String(fsOk?"true":"false")+"}";
+    out+=",\"rejected_packets\":"+String(rejectedPackets)+",\"ota_available\":false,\"usb_update\":true,\"flash_layout\":\"ipmi-single-v1\"}";
     server.send(200,"application/json",out);
 }
 void sendEvents() {
     if(!authorised()) return;
     ipmi::Event snapshot[32];
     portENTER_CRITICAL(&eventMux);const unsigned count=eventLog.snapshot(snapshot);portEXIT_CRITICAL(&eventMux);
-    String out="[";out.reserve(4200);
+    // Snapshot remains in internal stack RAM: EventLog is shared under a
+    // cross-core critical section. Release its lock before network sends.
+    JsonChunks<decltype(server)> json(server);json.append(String("["));
     for(unsigned i=0;i<count;++i) {
         const auto &e=snapshot[i];
-        if(i) out+=',';
-        out+="{\"uptime_s\":"+String(e.seconds)+",\"message\":"+jsonText(e.text)+"}";
+        json.append(String(i?",":"")+"{\"uptime_s\":"+String(e.seconds)+",\"message\":"+jsonText(e.text)+"}");
     }
-    out+=']';server.send(200,"application/json",out);
+    json.append(String("]"));json.finish();
 }
 void writePowerHistory(ipmi::HistoryKind kind,const char *detail,uint32_t session=0);
 struct ActionResult {int code;const char *error;bool changed;};
@@ -623,62 +641,28 @@ void powerAction(const char *action) {
     server.send(result.code,"application/json","{\"accepted\":true}");
 }
 
+#include "MatterTrace.h"
+#include "MatterQrIdentity.h"
 #include "MatterControl.h"
+#include "MatterLifecycle.h"
 #include "MatterResetWeb.h"
 
-// Native ESP32 Update writes only to an inactive app slot. Single-slot layouts
-// expose OTA as unavailable. No Pico vector checks or filesystem staging here.
-bool uploadStarted=false,uploadComplete=false;
-String uploadError;
-unsigned uploadFiles=0;
-uint8_t uploadHeader[40]={};
-size_t uploadHeaderBytes=0;
-
-void discardUpload() {Update.abort();uploadStarted=uploadComplete=false;otaBusy=false;startHdd();}
-void handleUpload() {
-    auto &u=server.upload();
-    if(u.status==UPLOAD_FILE_START) {
-        if(++uploadFiles!=1){uploadError="Only one firmware file per request";return;}
-        uploadError="";uploadStarted=uploadComplete=false;uploadHeaderBytes=0;
-        if(!configOk || !server.authenticate(webUsername.c_str(),webPassword.c_str()) || !mutationHeaderOk()){uploadError="Unauthorised update";return;}
-        if(!fsOk){uploadError="No inactive OTA partition; upload via USB";return;}
-        portENTER_CRITICAL(&commandMux);
-        bool blocked=otaBusy || matterCommandPending || relayActive || lockoutRemaining(millis()) || restartAt;
-        if(!blocked)otaBusy=true;
-        portEXIT_CRITICAL(&commandMux);
-        if(blocked){uploadError="Wait for current action, cooldown or maintenance";return;}
-        if(u.name!="firmware" || !u.filename.endsWith(".bin")){uploadError="Upload an ESP32-S3 application .bin";otaBusy=false;return;}
-        relaysOff();stopHdd();pollFeedback(millis());pollMatterPublish(true);
-        uploadStarted=Update.begin(UPDATE_SIZE_UNKNOWN,U_FLASH);
-        if(!uploadStarted){uploadError=Update.errorString();otaBusy=false;startHdd();}
-        else logEvent("Browser OTA upload started");
-    } else if(u.status==UPLOAD_FILE_WRITE && uploadStarted && !uploadError.length()) {
-        size_t count=min(u.currentSize,sizeof(uploadHeader)-uploadHeaderBytes);
-        if(count){memcpy(uploadHeader+uploadHeaderBytes,u.buf,count);uploadHeaderBytes+=count;}
-        if(Update.write(u.buf,u.currentSize)!=u.currentSize)uploadError=Update.errorString();
-    } else if(u.status==UPLOAD_FILE_END && uploadStarted && !uploadError.length()) {
-        esp_image_header_t header={};memcpy(&header,uploadHeader,sizeof(header));
-        uint32_t appMagic=0;memcpy(&appMagic,uploadHeader+32,4);
-        uploadComplete=uploadHeaderBytes==sizeof(uploadHeader) && header.magic==ESP_IMAGE_HEADER_MAGIC &&
-            header.chip_id==ESP_CHIP_ID_ESP32S3 && appMagic==0xABCD5432;
-        if(!uploadComplete)uploadError="Expected an ESP32-S3 application .bin, not merged/bootloader/Pico firmware";
-    } else if(u.status==UPLOAD_FILE_ABORTED) {
-        discardUpload();uploadFiles=0;uploadError="Upload aborted";logEvent("Browser OTA aborted");
-    }
-}
-void finishUpload() {
-    unsigned files=uploadFiles;uploadFiles=0;
-    if(!authorised()){if(uploadStarted)discardUpload();return;}
-    if(!mutationHeaderOk()){if(uploadStarted)discardUpload();apiError(403,"Missing control request header");return;}
-    if(files!=1 || !uploadComplete || uploadError.length()) {
-        if(uploadStarted)discardUpload();
-        apiError(400,uploadError.length()?uploadError.c_str():"No completed firmware upload");return;
-    }
-    if(!Update.end(true)){uploadError=Update.errorString();discardUpload();apiError(400,uploadError.c_str());return;}
-    relaysOff();server.send(200,"application/json","{\"updated\":true,\"restarting\":true}");
-    restartAt=millis()+1000;
-}
+#include "HistoryPartition.h"
 #include "PowerHistoryWeb.h"
+#include "HistoryClearWeb.h"
+#include "NvsUsageWeb.h"
+bool freshPinInstallation() {
+    // A configured older device may never have saved GPIO settings. A missing
+    // pin record alone is NOT permission to energise a newly assigned output.
+    const char *names[]={"ipmi-pins","ipmi-network","ipmi-thermal","ipmi-matter","ipmi-colours","ipmi-history"};
+    for(const char *ns:names) {
+        nvs_handle_t handle;
+        const esp_err_t result=nvs_open(ns,NVS_READONLY,&handle);
+        if(result==ESP_OK){nvs_close(handle);return false;}
+        if(result!=ESP_ERR_NVS_NOT_FOUND)return false;
+    }
+    return true;
+}
 #include "SettingsWeb.h"
 #include "ThermalWeb.h"
 #include "PcLockWeb.h"
@@ -687,8 +671,11 @@ void finishUpload() {
 #include "NetworkSetup.h"
 #include "NetworkStartup.h"
 #include "DeviceNameWeb.h"
+#include "HardwareStatusWeb.h"
 
 void setupWeb() {
+    if(webStarted)return;
+    webStarted=true;
     const char *headers[]={"X-Mini-IPMI","X-Confirm"};server.collectHeaders(headers,2);
     server.on("/",HTTP_GET,[](){if(setupActive && server.client().localIP()==WiFi.softAPIP())showSetupPage();else if(authorised())sendGzipHtml(server,DASHBOARD_HTML_GZ,sizeof(DASHBOARD_HTML_GZ));});
     server.on("/setup",HTTP_GET,showSetupPage);
@@ -696,6 +683,9 @@ void setupWeb() {
     server.on("/api/device-name",HTTP_GET,sendDeviceName);
     server.on("/api/device-name",HTTP_POST,saveDeviceName);
     server.on("/api/status",HTTP_GET,sendStatus);
+    server.on("/api/hardware",HTTP_GET,sendHardwareStatus);
+    // Minimal authenticated probe: no HTML, configuration reads or JSON allocation.
+    server.on("/api/health",HTTP_GET,[](){if(authorised())server.send(200,"text/plain","OK");});
     server.on("/settings",HTTP_GET,[](){if(authorised())sendGzipHtml(server,SETTINGS_HTML_GZ,sizeof(SETTINGS_HTML_GZ));});
     server.on("/api/settings",HTTP_GET,sendSettings);
     server.on("/api/settings",HTTP_POST,saveSettings);
@@ -709,14 +699,18 @@ void setupWeb() {
     server.on("/api/events",HTTP_GET,sendEvents);
     server.on("/api/power-history",HTTP_GET,sendPowerHistory);
     server.on("/api/power-history.csv",HTTP_GET,sendPowerHistoryCsv);
+    server.on("/api/power-history/clear",HTTP_POST,clearPowerHistoryWeb);
+    server.on("/api/nvs",HTTP_GET,sendNvsUsage);
     server.on("/api/config/export",HTTP_GET,sendConfigBackup);
     server.on("/api/config/import",HTTP_POST,importConfigBackup);
     server.on("/api/power/on",HTTP_POST,[](){powerAction("on");});
     server.on("/api/power/shutdown",HTTP_POST,[](){powerAction("shutdown");});
     server.on("/api/power/forceoff",HTTP_POST,[](){powerAction("forceoff");});
     server.on("/api/reset",HTTP_POST,[](){powerAction("reset");});
-    server.on("/update",HTTP_POST,finishUpload,handleUpload);
     server.on("/api/matter",HTTP_GET,sendMatterStatus);
+    server.on("/api/matter/prepare",HTTP_POST,prepareMatterPairing);
+    server.on("/api/matter/start",HTTP_POST,startMatterPairing);
+    server.on("/api/matter/disable",HTTP_POST,disableMatterWeb);
     server.on("/api/matter/reset",HTTP_POST,requestMatterReset);
     server.onNotFound([](){if(authorised())apiError(404,"Not found");});
     server.begin();
@@ -736,7 +730,7 @@ void pollWifi(uint32_t now) {
 void setup() {
     loadPinSettings();
     loadThermalSettings();
-    // Never enable GPIO11 as an input if a saved custom pin map uses it.
+    // Only enable the saved, validated case switch input.
     casePowerInputReady=ENABLE_CASE_POWER_INPUT && casePowerPinAvailable(pinConfig);
 
     // Restore the saved lock/thermal latch in the GPIO output register *before*
@@ -744,6 +738,7 @@ void setup() {
     // while the ESP32 is in reset; firmware cannot change that hardware gap.
     initialisePsuTripOutput();
     loadStatusColours();
+    configureHistoryPartition();
     loadPowerHistory();
     outputLowMask=ipmi::pinMaskLow(pinConfig.power)|ipmi::pinMaskLow(pinConfig.reset);
     outputHighMask=ipmi::pinMaskHigh(pinConfig.power)|ipmi::pinMaskHigh(pinConfig.reset);
@@ -751,16 +746,19 @@ void setup() {
     REG_WRITE(GPIO_OUT1_W1TC_REG,outputHighMask);
     pinMode(pinConfig.power,OUTPUT);digitalWrite(pinConfig.power,LOW);
     pinMode(pinConfig.reset,OUTPUT);digitalWrite(pinConfig.reset,LOW);
-    if(casePowerInputReady)pinMode(CASE_POWER_INPUT_GPIO,INPUT_PULLUP);
+    if(casePowerInputReady)pinMode(pinConfig.casePower,INPUT_PULLUP);
     releaseTimer=timerBegin(1000000);
     if(releaseTimer){timerAttachInterrupt(releaseTimer,releaseOutputs);timerStop(releaseTimer);}
     Serial.begin(115200);previousTick=millis();
+    Serial.printf("HISTORY_PARTITION: %s ready=%s write=%s\n",historyDedicated?"ipmi_hist":"nvs",historyPartitionReady?"yes":"no",historyWriteHealthy?"yes":"no");
+    Serial.printf("MEM_HISTORY: location=%s bytes=%u\n",historyRamLocation(),historyRamBytes());
     startThermalInputs();
     // Transistor gate/base drive: default LOW, never drive a case LED directly
     // from the motherboard PLED header. Pin 0 means no case LED driver fitted.
     if(pinConfig.casePled) {
-        digitalWrite(pinConfig.casePled,LOW);
-        pinMode(pinConfig.casePled,OUTPUT);
+        REG_WRITE(GPIO_OUT_W1TC_REG,ipmi::pinMaskLow(pinConfig.casePled));
+        REG_WRITE(GPIO_OUT1_W1TC_REG,ipmi::pinMaskHigh(pinConfig.casePled));
+        pinMode(pinConfig.casePled,OUTPUT);digitalWrite(pinConfig.casePled,LOW);
         previousCaseLedOn=false;
     }
     if(ENABLE_PLED) {
@@ -769,23 +767,41 @@ void setup() {
         pledRawSince=pledStableSince=pledLastPoll=millis();
     }
     logEvent("Controller started; power outputs OFF");
-    if(ENABLE_CASE_POWER_INPUT && !casePowerInputReady)
-        logEvent("CASE PWR GPIO11 CONFLICT: input disabled; check saved pin mapping");
+    if(ENABLE_CASE_POWER_INPUT && pinConfig.casePower && !casePowerInputReady)
+        logEvent("CASE PWR GPIO CONFLICT: input disabled; check saved pin mapping");
     writePowerHistory(ipmi::HistoryKind::Boot,"Controller startup");
     pollFeedback(millis());
     loadNetworkSettings();
-    const auto *slot=esp_ota_get_next_update_partition(nullptr);
+    loadMatterBoot();
+    loadMatterQrIdentity();
     const auto *running=esp_ota_get_running_partition();
-    fsOk=slot && running && slot->address!=running->address && slot->address+slot->size<=ESP.getFlashChipSize();
-    matterCommands=xQueueCreate(1,sizeof(MatterCommand));
+    cacheFirmwareUsage(running);
     startHdd();
-    if(!configOk || setupRequestedAtBoot)startSetupAccessPoint();
-    else if(!startNormalNetwork())startSetupAccessPoint();
-    setupWeb();pollFeedback(millis());
+    if(!configOk || !wifiConfigOk || setupRequestedAtBoot) {
+        matterBootIntent=ipmi::MatterIntent::Disabled;startSetupAccessPoint();
+    } else if(!startNormalNetwork()) {
+        matterBootIntent=ipmi::MatterIntent::Disabled;startSetupAccessPoint();
+    }
+    // Pairing boots never register routes or start a TCP listener. A paired
+    // normal boot starts HTTP only after Matter confirms a retained fabric.
+    if(!matterBootPending()) {
+        // Web-only boots never start Bluetooth or Matter. The pinned Arduino
+        // core can return reserved BLE memory until reboot; pairing is always
+        // a separate boot, so a BLE fallback starts with fresh radio memory.
+#if defined(CONFIG_BT_CONTROLLER_ENABLED) && CONFIG_BT_CONTROLLER_ENABLED
+        printWebHeapDiagnostic("before web-only BLE release");
+        const bool released=btMemRelease(BT_MODE_BLE);
+        Serial.printf("[MATTER] web-only BLE memory release: %s\n",released?"OK":"unavailable");
+        printWebHeapDiagnostic("after web-only BLE release");
+#endif
+        setupWeb();
+    }
+    pollFeedback(millis());
 }
 void loop() {
     uint32_t now=millis();
     if(restartAt) {
+        pollMatterTrace(now);
         pollFeedback(now);
         if(int32_t(now-restartAt)>=0) {relaysOff();if(clearFeedbackOnRestart)clearFeedback();ESP.restart();}
         delay(1);return;
@@ -815,7 +831,9 @@ void loop() {
     }
     trackPcPower(now,state,fresh);
     pollWifi(now);
-    if(setupActive || WiFi.status()==WL_CONNECTED)server.handleClient();
+    pollMatterLifecycle(millis());
+    pollMatterTrace(millis());
+    if(webStarted && (setupActive || WiFi.status()==WL_CONNECTED))server.handleClient();
     pollFeedback(millis());
     delay(1);
 }

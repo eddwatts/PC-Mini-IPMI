@@ -77,3 +77,14 @@ Primary references:
 - Pinned local Arduino-ESP32 3.3.12 cores/esp32/esp32-hal-rgb-led.c
 - https://learn.adafruit.com/adafruit-neopixel-uberguide/powering-neopixels
 - https://learn.adafruit.com/neopixel-levelshifter
+
+## Preview.6 single-app migration
+Portable tests passed, including exact layout/MD5, ESP image checksum and SHA, staging validation, unchanged NVS/power history addresses, memory diagnostics and dashboard USB selection. Companion web flasher mocked tests verify exact layout, no erase-all, app-before-table migration, cancellation, data preservation and refusal of secure/unknown layouts. The synthetic unit test is not a flashable firmware image. Arduino compilation, real USB migration, reboot and Alexa operation must still be tested on hardware.
+
+## Preview.7 PCB and hardware-status validation
+User confirmed preview.6's physical USB web update worked. Preview.7 uses the same
+single app layout. Host tests exercise the fresh/legacy pin-record path with
+mocked NVS, version-6 backups and legacy imports, conflicting/disabled case switch
+GPIOs, safe output boot ordering, authenticated GPIO snapshots, UI live status and
+stale/unknown values. Real Arduino compilation and physical preview.7 GPIO testing
+are still required; status values represent sampled inputs or commanded outputs.

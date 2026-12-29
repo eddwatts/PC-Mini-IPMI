@@ -101,8 +101,9 @@ inline void historyChunkKey(unsigned index,char (&key)[5]) {
     snprintf(key,sizeof(key),"h%02u",index);
 }
 // Fail closed: persistent HISTORY should never crowd out credentials/Matter.
-// 176 entries are kept available for NVS's copy-on-write/compaction and the
-// other namespaces. 16 further entries cover a new chunk and blob overhead.
+// 176 genuinely available entries are reserved for non-history data. The
+// SDK's free_entries includes reserved entries and is not a writable budget.
+// 16 further available entries cover a new chunk and blob overhead.
 static constexpr unsigned HISTORY_NVS_RESERVED_ENTRIES=176;
 static constexpr unsigned HISTORY_NVS_WRITE_HEADROOM=16;
 inline bool historyHasWriteBudget(size_t freeEntries) {

@@ -1,7 +1,7 @@
 #pragma once
-// Arduino must create/cache its station interface before any Matter endpoint
-// begins. Otherwise Matter creates WIFI_STA_DEF first, and WiFi.begin() later
-// tries to create another interface with that key, causing an ESP-IDF assert.
+// Arduino creates/caches its station interface before Matter begins, avoiding
+// duplicate WIFI_STA_DEF. Matter is deferred to the main loop, after Wi-Fi has
+// connected and IPv6 is usable. Disabled boots never start Matter.
 bool startNormalNetwork() {
     stationNetworkReady=false;
     WiFi.setHostname(DEVICE_HOSTNAME);
@@ -10,8 +10,9 @@ bool startNormalNetwork() {
         return false;
     }
     stationNetworkReady=true;
+#if CONFIG_LWIP_IPV6
+    if(matterBootPending())WiFi.enableIPv6(true);
+#endif
     if(wifiConfigOk)startWifiAttempt(millis());
-    // No connection wait: USB, the dashboard and BLE pairing stay responsive.
-    setupMatter();
     return true;
 }

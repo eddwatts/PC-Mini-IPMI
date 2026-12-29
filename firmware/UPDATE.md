@@ -1,8 +1,14 @@
+> **Current preview.7 — PCB presets and live hardware diagnostics:** Rev M/N defaults on new installations only; existing GPIO assignments, Wi-Fi, Matter and history retained. The single-app USB update layout is unchanged. [Build, update and hardware test instructions](../RELEASE_NOTES_v0.4.8-matter-preview.7.md).
+
 > **Current v0.4.1 thermal enable/disable test source:** Open Settings > GPU connector protection to select Off/On and Disabled/B3950/104GT-2 independently for each probe. Older saved types remain configured until you change them. JSON v5 backups include the master switch. See RELEASE-NOTES-THERMAL-ENABLE.md. No precompiled ESP32 binary included.
+
+> **Historical preview.5:** Optional PSRAM allocation and memory/firmware diagnostics. Existing preview.4 devices retain the same layout and can update via app-only OTA. Select QSPI PSRAM only on appropriate hardware; boards without PSRAM use the same source with PSRAM disabled. [Build and test notes](../RELEASE_NOTES_v0.4.8-matter-preview.5.md).
+
+> **Historical preview.4 storage layout:** Existing stock-layout 4 MB devices must use the [one-time USB migration](../RELEASE_NOTES_v0.4.8-matter-preview.4.md) before ordinary upload to preserve settings, Wi-Fi and Matter. Fresh installs use the new sketch partition table; subsequent OTA on the migrated layout is unchanged.
 
 > **Current v0.4.0 thermistor-selection source:** Compile and upload using the existing ESP32-S3 `no_fs` layout without erasing flash, then open Settings → GPU power connector protection and choose each sensor's type. Existing saved type values default to B3950. A new JSON v4 backup includes thermal settings. See RELEASE-NOTES-THERMISTOR-TYPES.md; the older v0.3.6 instructions below are historical and their referenced firmware files are **not** included with this source ZIP.
 
-# Update to v0.3.6 — optional external case NeoPixel
+# Historical: Update to v0.3.6 — optional external case NeoPixel
 
 Includes saved PC names, dashboard status dot, Matter pairing reset and the
 32-entry rolling request log from previous releases.

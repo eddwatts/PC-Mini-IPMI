@@ -74,15 +74,25 @@ public:
         if(!validHistoryRecord(r,slot)||r.sequence<=maximumSequence)return false;
         present[slot]=true;records[slot]=r;maximumSequence=r.sequence;return true;
     }
-    unsigned snapshot(HistoryRecord (&out)[HISTORY_SLOTS]) const {
+    void clearRecords() {
+        // Do not change the active boot number or live PC session bookkeeping.
+        for(unsigned i=0;i<HISTORY_SLOTS;++i){records[i]=HistoryRecord{};present[i]=false;}
+        maximumSequence=0;
+    }
+    // Called only on the owning Arduino loop. No writes can interleave
+    // with these synchronous HTTP handlers. No duplicate array needed.
+    template<class Visitor>
+    unsigned visit(Visitor visitor) const {
         unsigned n=0;
-        // Walk sequence numbers so CSV remains chronological across reboots.
         const uint32_t first=maximumSequence>=HISTORY_SLOTS?maximumSequence-HISTORY_SLOTS+1:1;
         for(uint32_t seq=first;seq<=maximumSequence && seq>=first;++seq){
             const unsigned slot=seq%HISTORY_SLOTS;
-            if(present[slot] && records[slot].sequence==seq)out[n++]=records[slot];
+            if(present[slot] && records[slot].sequence==seq)visitor(records[slot],n++);
         }
         return n;
+    }
+    unsigned snapshot(HistoryRecord (&out)[HISTORY_SLOTS]) const {
+        return visit([&](const HistoryRecord &record,unsigned index){out[index]=record;});
     }
 };
 }

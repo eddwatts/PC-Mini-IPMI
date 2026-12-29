@@ -1,3 +1,5 @@
+> **Current preview.7 — PCB presets and live hardware diagnostics:** Rev M/N defaults on new installations only; existing GPIO assignments, Wi-Fi, Matter and history retained. The single-app USB update layout is unchanged. [Build, update and hardware test instructions](RELEASE_NOTES_v0.4.8-matter-preview.7.md).
+
 # PC Mini IPMI
 
 **ESP32-S3 PC power management, front-panel control and hardware monitoring.**  A small controller that operates separately from the host operating system, with a local web interface, Matter integration, PC power/reset optocouplers, motherboard LED sensing and optional thermal protection.
@@ -25,9 +27,15 @@ The **Rev N** PCB is 75 × 55 mm, two-layer, intended for an **ESP32-S3 Zero** m
 
 The Arduino sketch is in [`firmware/MiniIPMIMatter`](firmware/MiniIPMIMatter/). The source includes the **fresh-NVS first-boot fix** in `ThermalRuntime.h`, allowing a new board to start *unlocked* while retaining deliberate saved locks after reboot.
 
+**Previous v0.4.8-matter-preview.5:** separate internal RAM and PSRAM diagnostics, PSRAM-preferred history/JSON buffers with safe internal-RAM fallback, and actual application-slot usage. Preview.4 to preview.5 used the former dual-slot OTA workflow. See [release notes and build options](RELEASE_NOTES_v0.4.8-matter-preview.5.md).
+
+**New in v0.4.8-matter-preview.4:** main NVS moves to 64 KiB and power history gets its own 20 KiB partition, with the two OTA slots unchanged. Matter QR codes are drawn locally by the browser. **Existing devices: compile first, then use the one-time USB migration to keep credentials and settings; do not use ordinary Upload for the first migration.** See [migration and testing instructions](RELEASE_NOTES_v0.4.8-matter-preview.4.md).
+
+**New in v0.4.8-matter-preview.3:** Matter is off on a fresh installation (and on an upgrade without a saved enable preference). Use the dashboard Matter integration panel to prepare a unique manual code and request a one-shot, five-minute pairing boot. Wi-Fi-only commissioning is preferred; BLE-assisted is a fallback. A successful pairing keeps Matter online for the 60-second discovery grace, then restores HTTP without a second restart, subject to Wi-Fi and heap headroom. Settings includes an on-demand NVS breakdown and confirmed clear-power-history action. See [release notes](RELEASE_NOTES_v0.4.8-matter-preview.3.md), [known-working preview.2](RELEASE_NOTES_v0.4.8-matter-preview.2.md) and [initial lifecycle notes](RELEASE_NOTES_v0.4.8-matter-preview.md).
+
 **Important:** The source's remote power/Matter power-output feature flags are disabled by default for bench testing. The GPIO11 physical button path is separate; check the actual GPIO and configuration flags before connecting to a motherboard. Do not assume the web/Matter power buttons are ready merely because the board powers up.
 
-See [firmware notes](docs/MINI_IPMI_FIRMWARE.md) and [getting started](docs/GETTING_STARTED.md). For the sketch build, use Arduino-ESP32 **3.3.12**, an ESP32-S3 Zero configuration with **4 MB flash**, and the documented partition/USB settings. Firmware size is close to the app partition limit, so measure after changes.
+See [firmware notes](docs/MINI_IPMI_FIRMWARE.md) and [getting started](docs/GETTING_STARTED.md). For the sketch build, use Arduino-ESP32 **3.3.12**, an ESP32-S3 Zero configuration with **4 MB flash**, and the documented partition/USB settings. The new factory application has twice the old slot capacity; measure actual use after each build.
 
 ## First installation (do this before connecting F_PANEL)
 
@@ -49,7 +57,7 @@ PC Stats v0.6.1 screen for optional graphs and USB CSV logging.
 
 ## Companion software
 
-The optional [PC Stats Display](https://github.com/eddwatts/PC-Stats-Display) project includes the shared `EmojiPadSensorService` Rust Windows service and a separate touchscreen display. The service can send PC telemetry to Mini IPMI without installing EmojiPad's tray or Studio. It does not send power/reset commands over the telemetry path.
+Install the independent [PC Stats Sensor Service](https://github.com/eddwatts/PC-Stats-SensorService/releases), Windows service `PCStatsSensorService` (v0.3.10 or newer). The same service supports the optional [PC Stats Display](https://github.com/eddwatts/PC-Stats-Display) and EmojiPad without needing the full tray or Studio. It sends read-only PC telemetry; it does not send power/reset commands. See [shared service installation](SHARED-SENSOR-SERVICE.md) for legacy migration.
 
 ## Repository contents
 

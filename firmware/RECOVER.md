@@ -1,3 +1,5 @@
+> **Current preview.7 — PCB presets and live hardware diagnostics:** Rev M/N defaults on new installations only; existing GPIO assignments, Wi-Fi, Matter and history retained. The single-app USB update layout is unchanged. [Build, update and hardware test instructions](../RELEASE_NOTES_v0.4.8-matter-preview.7.md).
+
 # Recover the existing v0.3.1 board — update to v0.3.6
 
 The reported post-setup reboot loop:

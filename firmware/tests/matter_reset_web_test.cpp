@@ -27,7 +27,9 @@ struct Server {int code=0;std::string confirm="YES",body;
  void send(int c,const char *,const char *b){code=c;body=b;}
 } server;
 void apiError(int c,const char *s){server.code=c;server.body=s;}
-bool onChipTask=false;
+bool onChipTask=false,disableSaveOk=true;
+unsigned preferenceWrites=0;
+bool disableMatterPreference(){++preferenceWrites;return disableSaveOk;}
 struct MatterStub {void decommission(){assert(onChipTask);++decommissions;}} Matter;
 namespace chip {namespace DeviceLayer {
 struct Manager {int result=0;unsigned schedules=0;void (*callback)(intptr_t)=nullptr;
@@ -41,7 +43,7 @@ void defaults(){
  setupActive=otaBusy=matterCommandPending=relayActive=false;restartAt=cooldown=0;
  clockNow=100;releases=stops=starts=feedbacks=publishes=decommissions=0;
  logs.clear();server=Server{};chip::DeviceLayer::manager=chip::DeviceLayer::Manager{};
- matterResetPending=false;matterResetDue=0;
+ matterResetPending=false;matterResetDue=0;disableSaveOk=true;preferenceWrites=0;
 }
 int main(){
  defaults();loggedIn=false;requestMatterReset();assert(logs.empty()&&!matterResetPending&&!otaBusy);
@@ -53,7 +55,8 @@ int main(){
  defaults();configOk=false;requestMatterReset();assert(server.code==409&&!otaBusy);
  for(unsigned flag=0;flag<5;++flag){defaults();switch(flag){case 0:otaBusy=true;break;case 1:matterCommandPending=true;break;case 2:relayActive=true;break;case 3:cooldown=1;break;default:restartAt=1;}
  requestMatterReset();assert(server.code==409&&!matterResetPending&&releases==0&&decommissions==0);}
- defaults();requestMatterReset();assert(server.code==202&&matterResetPending&&otaBusy&&releases==1&&stops==1&&publishes==1&&decommissions==0);
+ defaults();disableSaveOk=false;requestMatterReset();assert(server.code==500&&!otaBusy&&!matterResetPending&&!releases);
+ defaults();requestMatterReset();assert(preferenceWrites==1&&server.code==202&&matterResetPending&&otaBusy&&releases==1&&stops==1&&publishes==1&&decommissions==0);
  requestMatterReset();assert(server.code==409&&releases==1); // Repeated request cannot schedule twice.
  pollMatterReset(1099);assert(chip::DeviceLayer::manager.schedules==0);
  pollMatterReset(1100);assert(!matterResetPending&&chip::DeviceLayer::manager.schedules==1&&decommissions==0);

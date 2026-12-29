@@ -3,14 +3,17 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const html=fs.readFileSync(__dirname+'/../web/SettingsPage.html','utf8');
 assert(html.includes('href="/api/config/export"'));
 assert(html.includes('href="/api/power-history.csv"'));
-const code=html.split('<script>')[1].split('</script>')[0].replace(/initialisePreview\(\);load\(\);loadDeviceName\(\);loadColours\(\);pollStatus\(\);loadHistory\(\);\s*$/,'');
+const code=html.split('<script>')[1].split('</script>')[0].replace('initialisePreview();load();loadDeviceName();loadColours();pollStatus();loadHistory();','');
 const nodes=new Map(),requests=[];
 function element(){return {value:'',textContent:'',disabled:false,children:[],listeners:{},style:{},setAttribute(){},addEventListener(event,cb){this.listeners[event]=cb},append(x){this.children.push(x)},replaceChildren(){this.children=[]}};}
 function node(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id)}
 const data={format:'pc-mini-ipmi-config',version:2,device_name:'Living Room PC',pins:{profile:0,power:4,reset:5,pled:6,hdd:7,rgb:21,rgb_order:0,external_rgb:8,external_rgb_order:0,on_brightness:16,off_brightness:2},status_colours:[8,0,14,10,12,5,1,10,12]};
-let allow=true;
+let allow=true,historyCleared=false;
 const ctx=vm.createContext({document:{getElementById:node,createElement:()=>element()},TextEncoder,URLSearchParams,Number,String,Set,Error,confirm:()=>allow,location:{reload(){}},setTimeout(){},fetch:async(url,options)=>{
-    requests.push({url,options});return {ok:true,json:async()=>url==='/api/power-history'?{controller_uptime_s:90123,pc_observed_on:true,pc_observed_uptime_s:3600,capacity:64,time_synced:true,storage_ok:true,events:[{event:'CONTROLLER_BOOT',utc:'2026-10-14T15:00:00Z',boot:5,uptime_s:0,session_s:0,detail:'Boot'},{event:'PC_OFF',utc:'2026-10-14T17:00:00Z',boot:5,uptime_s:7200,session_s:3600,detail:'PC stopped'}]}:{imported:true,restarting:true}};
+    requests.push({url,options});
+    if(url==='/api/power-history/clear'){historyCleared=true;return {ok:true,json:async()=>({cleared:true,storage_ok:false})};}
+    if(url==='/api/nvs')return {ok:true,json:async()=>({used:481,total:630,available:23,reserved:126,namespace_count:14,other:1,partial:false,namespaces:[{name:'chip-kvs',entries:250,keys:6},{name:'ipmi-history',entries:1,keys:0}]})};
+    return {ok:true,json:async()=>url==='/api/power-history'?{controller_uptime_s:90123,pc_observed_on:true,pc_observed_uptime_s:3600,capacity:64,time_synced:true,storage_ok:true,events:historyCleared?[]:[{event:'CONTROLLER_BOOT',utc:'2026-10-14T15:00:00Z',boot:5,uptime_s:0,session_s:0,detail:'Boot'},{event:'PC_OFF',utc:'2026-10-14T17:00:00Z',boot:5,uptime_s:7200,session_s:3600,detail:'PC stopped'}]}:{imported:true,restarting:true}};
 }});
 vm.runInContext(code,ctx);
 (async()=>{
@@ -22,6 +25,18 @@ vm.runInContext(code,ctx);
     assert.equal(node('history-rows').children.length,2);
     assert.equal(node('history-rows').children[0].children[1].textContent,'PC_OFF');
     assert.equal(node('history-total').textContent,'2 / 64');
+    // Manual NVS read, and confirmed destructive clear (no automatic erase).
+    await node('nvs-refresh').listeners.click();
+    assert.equal(requests.at(-1).url,'/api/nvs');
+    assert.equal(node('nvs-available').textContent,23);
+    assert.equal(node('nvs-rows').children[0].children[0].textContent,'chip-kvs');
+    allow=false;let prior=requests.length;
+    await node('history-clear').listeners.click();assert.equal(requests.length,prior);
+    allow=true;await node('history-clear').listeners.click();
+    const clear=requests.find(x=>x.url==='/api/power-history/clear');
+    assert(clear&&clear.options.method==='POST'&&clear.options.headers['X-Confirm']==='YES');
+    assert.equal(node('history-total').textContent,'0 / 64');
+    assert(node('history-message').textContent.includes('remains paused'));
     node('config-file').files=[{name:'backup.json',size:150,text:async()=>JSON.stringify(data)}];
     node('config-file').listeners.change();assert(!node('config-import').disabled);
     await node('config-import').listeners.click();
@@ -46,10 +61,15 @@ vm.runInContext(code,ctx);
     assert.equal(v5.options.body.get('sensor_type_b'),'2');
     assert.equal(v5.options.body.get('protection_enabled'),'1');
     assert.equal([...v5.options.body.keys()].length,33);
+    const v6Backup={...v5Backup,version:6,pins:{...v5Backup.pins,profile:3,case_pled_out:9,case_power_in:11}};
+    node('config-file').files=[{name:'v6.json',size:400,text:async()=>JSON.stringify(v6Backup)}];
+    await node('config-import').listeners.click();
+    assert.equal(requests.at(-1).options.body.get('case_power_in'),'11');
+    assert.equal([...requests.at(-1).options.body.keys()].length,34);
     node('config-file').files=[{name:'malicious.json',size:100,text:async()=>JSON.stringify({...data,status_colours:[20]})}];
     const before=requests.length;
     await node('config-import').listeners.click();
     assert.equal(requests.length,before);
     assert(node('config-message').textContent.includes('Invalid'));
-    console.log('PASS: backup selection/version validation, exact confirmed import, uptime panel, event history and CSV links');
+    console.log('PASS: backup selection/version validation, exact confirmed import, uptime panel, event history, confirmed clear, read-only NVS and CSV links');
 })().catch(e=>{console.error(e);process.exitCode=1});

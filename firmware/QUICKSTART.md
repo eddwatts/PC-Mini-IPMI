@@ -1,4 +1,10 @@
+> **Current preview.7 — PCB presets and live hardware diagnostics:** Rev M/N defaults on new installations only; existing GPIO assignments, Wi-Fi, Matter and history retained. The single-app USB update layout is unchanged. [Build, update and hardware test instructions](../RELEASE_NOTES_v0.4.8-matter-preview.7.md).
+
 > **New in v0.4.1:** GPU connector protection has a master Off/On setting and each thermistor input offers Disabled / 100K B3950 / 104GT-2 B4267. Disabled probes do not report errors; configured but absent probes do. Automatic shutdown is not enabled by default. See RELEASE-NOTES-THERMAL-ENABLE.md.
+
+> **Historical preview.5:** Optional PSRAM allocation and memory/firmware diagnostics. Existing preview.4 devices retain the same layout and can update via app-only OTA. Select QSPI PSRAM only on appropriate hardware; boards without PSRAM use the same source with PSRAM disabled. [Build and test notes](../RELEASE_NOTES_v0.4.8-matter-preview.5.md).
+
+> **Historical preview.4 storage layout:** Existing stock-layout 4 MB devices must use the [one-time USB migration](../RELEASE_NOTES_v0.4.8-matter-preview.4.md) before ordinary upload to preserve settings, Wi-Fi and Matter. Fresh installs use the new sketch partition table; subsequent OTA on the migrated layout is unchanged.
 
 > **Thermistor option (v0.4.0 test):** Under Settings → GPU power connector protection, choose **B3950** or **104GT-2 / B4267** separately for sensors A and B. Verify the fitted sensor type manually; presence detection does not identify the thermistor curve. See RELEASE-NOTES-THERMISTOR-TYPES.md. This source package does not include a precompiled binary.
 
@@ -17,7 +23,7 @@ first to update without resetting your saved settings.**
 
 This package targets the **Waveshare ESP32-S3 Zero**, including the original
 4 MB flash model. GPIO21 is its onboard WS2812 data pin. The binary uses DIO 80 MHz,
-4 MB flash, two OTA application slots, native USB CDC and no required PSRAM.
+4 MB flash, one factory application partition, native USB CDC and optional PSRAM.
 Do not flash it onto the Pico, C6, or a non-S3 ESP32.
 
 ## 1. Flash the new board
@@ -84,8 +90,13 @@ GPIO8, brightness16, GRB, disabled. Read EXTERNAL-LED-WIRING.md before connectin
 
 ## 4. Matter and optocouplers
 
-After network setup, use the dashboard **Matter pairing** button, or close Scarab
-and send **MATTER?** over USB. Pair with your Matter-capable Echo/Alexa app. Power,
+After network setup, Matter is disabled by default. Open the dashboard **Matter
+integration** panel, prepare a private 11-digit manual code, then select **Wi-Fi
+only** and start pairing. Keep the code visible while the board restarts and
+turns HTTP off. Pair using your controller app; if it needs BLE discovery, use
+the Bluetooth-assisted fallback on a fresh attempt. The web interface returns
+after success, a five-minute timeout or a physical reset. USB **MATTER?** reports
+the active code; **MATTER OFF** cancels/disables without erasing fabrics. Power,
 reset, force off, CPU/GPU temperature and PC Status RGB endpoints are included.
 The first five endpoints worked in Alexa on v0.3.2; test the new light after updating.
 

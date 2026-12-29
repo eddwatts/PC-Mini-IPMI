@@ -20,7 +20,7 @@ ipmi::ThermalSettings thermalConfig;
 ipmi::StatusColours colourConfig;
 String deviceName="Gaming PC",wifiSsid="TestSSID",wifiPassword="wifi-pass-123",webUsername="admin",webPassword="secret-password-123";
 bool loggedIn=true,headersOk=true,setupActive=false,configOk=true,wifiConfigOk=true;
-bool otaBusy=false,relayActive=false,matterCommandPending=false;
+bool otaBusy=false,relayActive=false,matterCommandPending=false,clearFeedbackOnRestart=false;
 unsigned cooldown=0,relayStops=0,pollCalls=0,published=0,logs=0;
 uint32_t restartAt=0;
 uint32_t millis(){return 42;}
@@ -63,7 +63,7 @@ void reset(){
     pinConfig=ipmi::PinSettings{};colourConfig=ipmi::StatusColours{};thermalConfig=ipmi::ThermalSettings{};
     deviceName="Gaming PC";server=Server{};blobs.clear();failNamespace="";
     loggedIn=headersOk=configOk=wifiConfigOk=true;setupActive=false;
-    otaBusy=relayActive=matterCommandPending=false;
+    otaBusy=relayActive=matterCommandPending=clearFeedbackOnRestart=false;
     cooldown=restartAt=relayStops=pollCalls=published=logs=0;
     server.fields={{"format","pc-mini-ipmi-config"},{"version","3"},{"device_name","Streamer PC"}};
     const unsigned vals[]={0,4,5,6,7,21,0,8,0,9,16,2};
@@ -73,7 +73,7 @@ void reset(){
 void expectError(int expected){importConfigBackup();assert(server.code==expected && restartAt==0 && !blobs.count("ipmi-network"));}
 int main(){
     reset();sendConfigBackup();assert(server.code==200);
-    assert(server.body.find("\"version\":5")!=std::string::npos);
+    assert(server.body.find("\"version\":6")!=std::string::npos);
     assert(server.body.find("\"thermal\":{")!=std::string::npos);
     assert(server.body.find("\"sensor_type_a\":2")!=std::string::npos);
     assert(server.body.find("\"protection_enabled\":0")!=std::string::npos);
@@ -159,5 +159,12 @@ int main(){
     // Version 3 still imports without overwriting existing thermal configuration.
     reset();thermalConfig.sensorTypeB=1;importConfigBackup();assert(server.code==200);
     assert(!blobs.count("ipmi-thermal"));
+    reset();server.fields[1].second="6";server.fields.push_back({"case_power_in","12"});
+    for(unsigned i=0;i<9;++i)server.fields.push_back({v5Fields[i],String(v5Values[i])});
+    importConfigBackup();assert(server.code==200&&clearFeedbackOnRestart);
+    memcpy(&older,blobs["ipmi-pins"].data(),sizeof(older));assert(older.casePower==12);
+    reset();server.fields[1].second="6";server.fields.push_back({"case_power_in","9"});
+    for(unsigned i=0;i<9;++i)server.fields.push_back({v5Fields[i],String(v5Values[i])});
+    expectError(400);
     puts("PASS: backup v5 master/disabled sensors, v4 sensor curves, v2/v3 compatibility, validation, rollback and credentials");
 }

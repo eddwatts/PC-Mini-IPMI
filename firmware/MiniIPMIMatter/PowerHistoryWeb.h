@@ -3,8 +3,31 @@
 #include "PowerHistory.h"
 #include "HistoryStorage.h"
 #include <nvs_flash.h>
+#include "HistoryPartitionCopy.h"
+#include "PreferredMemory.h"
+#include "JsonChunks.h"
 
-ipmi::PowerHistory powerHistory;
+// Set by configureHistoryPartition() before loading history.
+extern bool historyDedicated,historyPartitionReady;
+static bool openHistory(Preferences &prefs,bool readOnly) {
+    return historyPartitionReady && prefs.begin("ipmi-history",readOnly,historyDedicated?"ipmi_hist":nullptr);
+}
+static bool migrateHistoryPartition() {
+    if(!historyDedicated)return true;
+    Preferences source,destination;
+    // Read-only open distinguishes absent namespace from a new empty one.
+    if(!source.begin("ipmi-history",true))return true;
+    source.end();
+    if(!source.begin("ipmi-history",false))return false;
+    if(!openHistory(destination,false)){source.end();return false;}
+    const bool ok=copyHistoryPartition(source,destination);
+    destination.end();source.end();return ok;
+}
+
+ipmi::PreferredObject<ipmi::PowerHistory> historyMemory;
+ipmi::PowerHistory *powerHistory=nullptr;
+inline const char *historyRamLocation(){return ipmi::ramLocationName(historyMemory.location());}
+inline unsigned historyRamBytes(){return unsigned(historyMemory.bytes());}
 bool historyReady=false, historyWriteHealthy=true, observedPcOn=false, observedPcKnown=false;
 uint64_t observedPcStartedUs=0;
 uint32_t pendingPcStateSince=0;
@@ -23,12 +46,13 @@ uint32_t observedPcSeconds() {
 // consume the reserve needed for security credentials and network settings.
 static bool historyStorageBudget(bool migration=false) {
     nvs_stats_t stats{};
-    if(nvs_get_stats("nvs",&stats)!=ESP_OK)return false;
+    if(!historyPartitionReady || nvs_get_stats(historyDedicated?"ipmi_hist":"nvs",&stats)!=ESP_OK)return false;
+    if(historyDedicated)return stats.available_entries>=32;
     // Migration swaps eight old blobs for one new compact chunk, and then
     // erases the originals. Allow this recovery with a smaller temporary
     // margin so heavily used older devices can migrate without a full erase.
-    return migration ? stats.free_entries>=ipmi::HISTORY_NVS_WRITE_HEADROOM+16 :
-                       ipmi::historyHasWriteBudget(stats.free_entries);
+    return migration ? stats.available_entries>=ipmi::HISTORY_NVS_WRITE_HEADROOM+16 :
+                       ipmi::historyHasWriteBudget(stats.available_entries);
 }
 static bool saveHistoryChunk(Preferences &prefs,unsigned group,ipmi::HistoryChunk &chunk,bool migration=false) {
     if(!historyStorageBudget(migration))return false;
@@ -43,15 +67,23 @@ static bool readHistoryChunk(Preferences &prefs,unsigned group,ipmi::HistoryChun
            ipmi::validChunk(chunk,group);
 }
 void loadPowerHistory() {
+    powerHistory=historyMemory.ensure(); // After Arduino's PSRAM startup.
+    if(!powerHistory){
+        historyReady=historyWriteHealthy=false;
+        logEvent("Power history RAM unavailable; persistent records untouched");
+        return;
+    }
     Preferences prefs;
-    if(prefs.begin("ipmi-history",false)) {
+    const bool transferred=migrateHistoryPartition();
+    if(!transferred)historyWriteHealthy=false;
+    if(transferred && openHistory(prefs,false)) {
         bool migrationMayWrite=true;
         for(unsigned group=0;group<ipmi::HISTORY_CHUNK_COUNT;++group) {
             ipmi::HistoryChunk chunk{};
             if(readHistoryChunk(prefs,group,chunk)) {
                 for(unsigned i=0;i<ipmi::HISTORY_CHUNK_SIZE;++i){
                     const auto &entry=chunk.entries[i];
-                    if(entry.sequence)powerHistory.restore(group*ipmi::HISTORY_CHUNK_SIZE+i,ipmi::expandRecord(entry));
+                    if(entry.sequence)powerHistory->restore(group*ipmi::HISTORY_CHUNK_SIZE+i,ipmi::expandRecord(entry));
                 }
             } else {
                 // One-time migration of older 64-key history. Write and
@@ -64,7 +96,7 @@ void loadPowerHistory() {
                     if(prefs.getBytesLength(key)==sizeof(old) &&
                        prefs.getBytes(key,&old,sizeof(old))==sizeof(old) &&
                        ipmi::validHistoryRecord(old,slot)) {
-                        powerHistory.restore(slot,old);
+                        powerHistory->restore(slot,old);
                         chunk.entries[i]=ipmi::compactRecord(old);
                         haveOld=true;
                     }
@@ -86,16 +118,16 @@ void loadPowerHistory() {
         }
         prefs.end();
     } else historyWriteHealthy=false;
-    powerHistory.startBoot();historyReady=true;
+    powerHistory->startBoot();historyReady=true;
 }
 void writePowerHistory(ipmi::HistoryKind kind,const char *detail,uint32_t session) {
-    if(!historyReady || !historyWriteHealthy)return;
-    const ipmi::HistoryRecord r=powerHistory.next(kind,utcNow(),controllerSeconds(),session,detail);
+    if(!powerHistory || !historyReady || !historyWriteHealthy)return;
+    const ipmi::HistoryRecord r=powerHistory->next(kind,utcNow(),controllerSeconds(),session,detail);
     const unsigned slot=r.sequence%ipmi::HISTORY_SLOTS;
     const unsigned group=slot/ipmi::HISTORY_CHUNK_SIZE;
     const unsigned offset=slot%ipmi::HISTORY_CHUNK_SIZE;
     Preferences prefs;bool ok=false;
-    if(prefs.begin("ipmi-history",false)) {
+    if(openHistory(prefs,false)) {
         ipmi::HistoryChunk chunk{};
         // A missing group is a blank chunk. An existing corrupt group must
         // never be silently overwritten or damage the other groups.
@@ -106,7 +138,7 @@ void writePowerHistory(ipmi::HistoryKind kind,const char *detail,uint32_t sessio
         }
         prefs.end();
     }
-    if(ok)powerHistory.accept(r);
+    if(ok)powerHistory->accept(r);
     else {
         historyWriteHealthy=false; // Stop attempts for this boot.
         logEvent("Power history paused to protect NVS; Matter/settings have priority");
@@ -139,7 +171,7 @@ uint32_t displayedUtc(const ipmi::HistoryRecord &r) {
     if(r.utc)return r.utc;
     // Backfill events logged before NTP became available during THIS boot.
     const uint32_t now=utcNow(),secs=controllerSeconds();
-    if(now && r.boot==powerHistory.bootNumber()-1 && r.uptime_s<=secs)return now-(secs-r.uptime_s);
+    if(now && powerHistory && r.boot==powerHistory->bootNumber()-1 && r.uptime_s<=secs)return now-(secs-r.uptime_s);
     return 0;
 }
 String isoUtc(uint32_t seconds) {
@@ -151,37 +183,33 @@ String isoUtc(uint32_t seconds) {
 }
 void sendPowerHistory() {
     if(!authorised())return;
-    static ipmi::HistoryRecord entries[ipmi::HISTORY_SLOTS];
-    const unsigned count=powerHistory.snapshot(entries);
-    String out="{\"controller_uptime_s\":"+String(controllerSeconds())+
+    if(!powerHistory){server.send(503,"application/json","{\"error\":\"Power history RAM unavailable\"}");return;}
+    JsonChunks<decltype(server)> json(server);
+    json.append(String("{\"controller_uptime_s\":")+String(controllerSeconds())+
        ",\"pc_observed_on\":"+String(observedPcOn?"true":"false")+
        ",\"pc_observed_uptime_s\":"+String(observedPcSeconds())+
        ",\"time_synced\":"+String(utcNow()?"true":"false")+
        ",\"storage_ok\":"+String(historyWriteHealthy?"true":"false")+
-       ",\"capacity\":"+String(ipmi::HISTORY_SLOTS)+",\"events\":[";
-    for(unsigned i=0;i<count;++i) {
-        const auto &r=entries[i];
-        if(i)out+=',';
-        out+="{\"sequence\":"+String(r.sequence)+",\"boot\":"+String(r.boot)+
+       ",\"capacity\":"+String(ipmi::HISTORY_SLOTS)+",\"events\":[");
+    powerHistory->visit([&](const ipmi::HistoryRecord &r,unsigned i){
+        String row=String(i?",":"")+"{\"sequence\":"+String(r.sequence)+",\"boot\":"+String(r.boot)+
              ",\"utc\":"+jsonText(isoUtc(displayedUtc(r)).c_str())+
              ",\"uptime_s\":"+String(r.uptime_s)+
              ",\"session_s\":"+String(r.pc_session_s)+
              ",\"event\":"+jsonText(ipmi::historyKindName(static_cast<ipmi::HistoryKind>(r.kind)))+
              ",\"detail\":"+jsonText(r.detail)+"}";
-    }
-    out+="]}";
-    server.send(200,"application/json",out);
+        json.append(row);
+    });
+    json.append(String("]}"));json.finish();
 }
 void sendPowerHistoryCsv() {
     if(!authorised())return;
-    static ipmi::HistoryRecord entries[ipmi::HISTORY_SLOTS];
-    const unsigned count=powerHistory.snapshot(entries);
+    if(!powerHistory){server.send(503,"application/json","{\"error\":\"Power history RAM unavailable\"}");return;}
     server.sendHeader("Content-Disposition","attachment; filename=pc-mini-ipmi-power-history.csv");
     server.setContentLength(CONTENT_LENGTH_UNKNOWN);
     server.send(200,"text/csv; charset=utf-8","");
     server.sendContent("sequence,boot,utc,controller_uptime_s,pc_observed_session_s,event,details\r\n");
-    for(unsigned i=0;i<count;++i) {
-        const auto &r=entries[i];
+    powerHistory->visit([&](const ipmi::HistoryRecord &r,unsigned){
         String row=String(r.sequence)+','+String(r.boot)+",\""+isoUtc(displayedUtc(r))+"\","+
            String(r.uptime_s)+','+String(r.pc_session_s)+','+
            ipmi::historyKindName(static_cast<ipmi::HistoryKind>(r.kind))+",\"";
@@ -190,9 +218,9 @@ void sendPowerHistoryCsv() {
         if(*msg=='=' || *msg=='+' || *msg=='-' || *msg=='@' || *msg=='\t')row+='\'';
         while(*msg){if(*msg=='"')row+='"';row+=*msg++;}
         row+="\"\r\n";server.sendContent(row);
-    }
+    });
     // Snapshot the running session too, rather than waiting for the next PC_OFF.
-    String current=String("")+','+String(powerHistory.bootNumber()-1)+",\""+isoUtc(utcNow())+"\","+
+    String current=String("")+','+String(powerHistory->bootNumber()-1)+",\""+isoUtc(utcNow())+"\","+
        String(controllerSeconds())+','+String(observedPcSeconds())+
        ",CURRENT_STATUS,\"Live snapshot; not stored\"\r\n";
     server.sendContent(current);

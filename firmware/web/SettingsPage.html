@@ -11,9 +11,9 @@
 </style></head><body>
 <div class="topbar"><div class="topbar-inner"><div class="brand"><span class="brand-icon" aria-hidden="true">&#9679;</span> PC Mini IPMI</div><a class="back" href="/">&larr; Dashboard</a></div></div>
 <main><div class="eyebrow">Controller configuration</div><h1>Device settings</h1><p class="intro">Manage your PC identity, GPIO wiring and smart status LEDs. Settings are stored on the controller; saving changes restarts the ESP32.</p>
-<nav class="quicknav" aria-label="Settings sections"><a href="#identity">PC identity</a><a href="#gpio">GPIO mapping</a><a href="#status-leds">Power / status LEDs</a><a href="#thermal">GPU connector protection</a><a href="#colours">Status colours</a><a href="#history">Power history</a><a href="#config-backup">Backup &amp; restore</a></nav>
+<nav class="quicknav" aria-label="Settings sections"><a href="#identity">PC identity</a><a href="#gpio">GPIO mapping</a><a href="#status-leds">Power / status LEDs</a><a href="#thermal">GPU connector protection</a><a href="#colours">Status colours</a><a href="#history">Power history</a><a href="#nvs-storage">NVS storage</a><a href="#config-backup">Backup &amp; restore</a></nav>
 <form id="device-name-form" class="section card"><div id="identity" class="card-header"><div class="section-title"><span class="section-icon" aria-hidden="true">&#9783;</span><div><h2>PC &amp; Matter identity</h2><p>Choose the name shown in the dashboard and presented to Matter when this device starts.</p></div></div><span class="tag muted">Identity</span></div>
-<div class="field"><label for="device-name">Device name</label><input id="device-name" value="" maxlength="32" autocomplete="off" required placeholder="e.g. Gaming PC"></div><small>For existing Alexa pairings you may need to rename the device in Alexa or pair again to see a new name.</small>
+<div class="field"><label for="device-name">Device name</label><input id="device-name" value="" maxlength="32" autocomplete="off" required placeholder="e.g. Gaming PC"></div><small>For existing Alexa pairings you may need to rename the device in Alexa or pair again to see a new name. <a href="/#matter-panel">Manage Matter pairing and enable/disable controls</a>.</small>
 <div class="action-row"><button class="primary" id="device-name-save" disabled>Save name &amp; restart</button><p id="device-name-message" class="message" role="status" aria-live="polite">Loading name...</p></div></form>
 <section id="colours" class="section card"><div class="card-header"><div class="section-title"><span class="section-icon" aria-hidden="true">&#127912;</span><div><h2>Status colours</h2><p>Match your PC's colour scheme while retaining separate warning and action colours. Change <strong>Fresh PC telemetry</strong> for the normal PC-running colour. Settings are shared by the onboard LED, external case LED, dashboard and Matter status light.</p></div></div><span class="tag">9 states</span></div>
 <div class="colour-info"><span class="hint">Choose a colour for each state. The dot updates as you choose.</span><span class="tag muted">Blink patterns stay the same</span></div>
@@ -22,13 +22,13 @@
 <p class="note"><strong>Applies everywhere:</strong> saving updates both RGB LEDs, the dashboard status indicator and the Matter colour-light endpoint without rebooting. The two brightness levels and existing blink timing do not change. Restore original colours previews the factory selection; press Save colours to make it permanent.</p></section>
 <form id="settings">
 <section id="gpio" class="section card"><div class="card-header"><div class="section-title"><span class="section-icon" aria-hidden="true">&#9881;</span><div><h2>Board &amp; GPIO mapping</h2><p>Select GPIO numbers printed on the board, not physical pin positions. Check the wiring before saving.</p></div></div><span class="tag muted">Hardware</span></div>
-<div class="field"><label for="profile">Board preset</label><select id="profile" name="profile"><option value="0">Waveshare ESP32-S3 Zero</option><option value="1">ESP32-S3 Super Mini - verify variant</option><option value="2">Custom ESP32-S3</option></select></div><p id="profile-note" class="note"></p>
-<div class="subsection"><div class="subheading">Motherboard connections</div><div class="grid"><div class="field"><label for="power">Power-button output</label><select id="power" name="power"></select></div><div class="field"><label for="reset">Reset-button output</label><select id="reset" name="reset"></select></div><div class="field"><label for="pled">Power LED input (PLED)</label><select id="pled" name="pled"></select></div><div class="field"><label for="hdd">HDD activity input</label><select id="hdd" name="hdd"></select></div></div></div>
-<p class="note"><strong>Wiring protection:</strong> Power/reset drive optocouplers active HIGH. PLED/HDD use pull-ups and read LOW when lit. Fit output pull-downs and verify isolation before connecting the motherboard.</p></section>
+<div class="field"><label for="profile">Board preset</label><select id="profile" name="profile"><option value="3">PC Mini IPMI PCB — Rev M / N</option><option value="0">Waveshare ESP32-S3 Zero</option><option value="1">ESP32-S3 Super Mini - verify variant</option><option value="2">Custom ESP32-S3</option></select></div><p id="profile-note" class="note"></p><button type="button" id="load-preset">Load selected preset GPIO defaults</button>
+<div class="subsection"><div class="subheading">Motherboard connections</div><div class="grid"><div class="field"><label for="power">Power-button output</label><select id="power" name="power"></select></div><div class="field"><label for="reset">Reset-button output</label><select id="reset" name="reset"></select></div><div class="field"><label for="pled">Power LED input (PLED)</label><select id="pled" name="pled"></select></div><div class="field"><label for="hdd">HDD activity input</label><select id="hdd" name="hdd"></select></div><div class="field"><label for="case_power_in">Case power switch input GPIO</label><select id="case_power_in" name="case_power_in"></select></div></div></div>
+<p class="note"><strong>Wiring protection:</strong> Power/reset drive optocouplers active HIGH. PLED/HDD use pull-ups and read LOW when lit. Fit output pull-downs and verify isolation before connecting the motherboard. The case switch input reads LOW when held (0 = disabled); Rev N's physical DIRECT/GPIO selector is not detected by software. GPIO10 stays reserved for the PSU trip.</p><p><a href="/#hardware-live">Open live hardware status →</a></p></section>
 <section id="status-leds" class="section card"><div class="card-header"><div class="section-title"><span class="section-icon" aria-hidden="true">&#9673;</span><div><h2>Power / status LEDs</h2><p>The onboard ESP32 LED and optional case NeoPixel mirror the same status colour and blink pattern, with one shared brightness for PC on and off.</p></div></div><span class="tag">WS2812</span></div>
 <div class="grid"><div class="field"><label for="rgb">ESP32 onboard LED data GPIO</label><select id="rgb" name="rgb"></select></div><div class="field"><label for="rgb_order">Onboard colour order</label><select id="rgb_order" name="rgb_order"><option value="0">GRB - WS2812 default</option><option value="1">RGB</option></select></div><div class="field"><label for="external_rgb">Case LED data GPIO</label><select id="external_rgb" name="external_rgb"></select></div><div class="field"><label for="external_rgb_order">Case LED colour order</label><select id="external_rgb_order" name="external_rgb_order"><option value="0">GRB - WS2812 default</option><option value="1">RGB</option></select></div></div>
 <div class="subsection"><div class="subheading">Ordinary 2-wire case power LED</div><div class="grid"><div class="field"><label for="case_pled_out">Case power LED output GPIO</label><select id="case_pled_out" name="case_pled_out"></select></div></div>
-<p class="note">Normally repeats the motherboard PLED signal (including sleep blinking). If GPU thermal protection shuts the PC down, flashes <strong>GPU FAULT</strong> Morse in sync with the RGB indicators. GPIO9 is a suitable starting choice if free; 0 means no two-wire LED wired. Use a separate current-limiting resistor and transistor driver. Never connect this output to the motherboard PLED+/PLED− pins.</p></div>
+<p class="note">Normally repeats the motherboard PLED signal (including sleep blinking). If GPU thermal protection shuts the PC down, flashes <strong>GPU FAULT</strong> Morse in sync with the RGB indicators. Rev M/N uses GPIO9; 0 means no two-wire LED wired. Use a separate current-limiting resistor and transistor driver. Never connect this output to the motherboard PLED+/PLED− pins.</p></div>
 <p class="note">Both data outputs remain active even if no case LED is connected. The pins must be separate and must not overlap any motherboard-control or sensing pins. Set brightness to zero to turn off both LEDs.</p>
 <div class="preview-panel"><div class="preview-heading"><h3>LED appearance</h3><span class="hint">Brightness preview</span></div>
 <div class="segmented" role="group" aria-label="Preview PC power state"><button type="button" id="preview-on" aria-pressed="true">PC on</button><button type="button" id="preview-off" aria-pressed="false">PC off</button></div>
@@ -65,9 +65,16 @@
 <section id="history" class="section card">
  <div class="card-header"><div class="section-title"><span class="section-icon" aria-hidden="true">&#9201;</span><div><h2>Uptime &amp; power history</h2><p>Confirmed power changes, controller starts, power-button actions, and USB telemetry availability. Stored on the controller, even after a restart.</p></div></div><span class="tag">64 events</span></div>
  <div class="tool-grid"><div class="metric"><strong id="controller-uptime">--</strong><small>Controller uptime</small></div><div class="metric"><strong id="pc-uptime">--</strong><small>Observed PC session</small></div><div class="metric"><strong id="history-total">--</strong><small>Events saved</small></div></div>
- <div class="tool-actions"><button type="button" id="history-refresh">Refresh events</button><a class="button-link" href="/api/power-history.csv" download="pc-mini-ipmi-power-history.csv">Download CSV</a></div>
+ <div class="tool-actions"><button type="button" id="history-refresh">Refresh events</button><a class="button-link" href="/api/power-history.csv" download="pc-mini-ipmi-power-history.csv">Download CSV</a><button type="button" id="history-clear">Clear power history</button></div>
  <div class="history-wrap"><table class="history-table"><thead><tr><th>UTC time</th><th>Event</th><th>PC session</th><th>Notes</th></tr></thead><tbody id="history-rows"><tr><td colspan="4">Loading events...</td></tr></tbody></table></div>
  <p class="hint" id="history-message" role="status">Times are UTC when NTP is available; otherwise use the boot and controller-uptime columns in the CSV. Session uptime means time observed by this ESP32, not Windows' total uptime.</p>
+</section>
+<section id="nvs-storage" class="section card">
+ <div class="card-header"><div class="section-title"><div><h2>Persistent storage (NVS)</h2><p>Read-only entry usage by namespace. Reserved entries are not writable.</p></div></div></div>
+ <div class="tool-grid"><div class="metric"><strong id="nvs-used">--</strong><small>Used / total entries</small></div><div class="metric"><strong id="nvs-available">--</strong><small>Available for writes</small></div><div class="metric"><strong id="nvs-reserved">--</strong><small>Reserved entries</small></div></div>
+ <p class="hint" id="nvs-history">Power history storage: —</p><div class="tool-actions"><button type="button" id="nvs-refresh">Read NVS breakdown</button></div>
+ <div class="history-wrap"><table class="history-table"><thead><tr><th>Namespace</th><th>Used entries</th><th>Keys</th></tr></thead><tbody id="nvs-rows"><tr><td colspan="3">Select Read NVS breakdown.</td></tr></tbody></table></div>
+ <p class="hint" id="nvs-message" role="status"></p>
 </section>
 <section id="config-backup" class="section card">
  <div class="card-header"><div class="section-title"><span class="section-icon" aria-hidden="true">&#128190;</span><div><h2>Configuration backup &amp; restore</h2><p>Save your wiring, status colours, thermistor types and thresholds, or transfer them to another controller.</p></div></div><span class="tag muted">JSON v5</span></div>
@@ -81,15 +88,40 @@
 'use strict';const $=id=>document.getElementById(id),safe=[1,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,21,38,39,40,41,42,47,48];let loaded=false,nameLoaded=false;
 function validateDeviceName(name){if(!name||new TextEncoder().encode(name).length>32)throw Error('Device name must contain 1-32 UTF-8 bytes.');if(name.startsWith(' ')||name.endsWith(' '))throw Error('Remove spaces at the start or end of the device name.');if(/[\u0000-\u001f\u007f-\u009f]/u.test(name))throw Error('Device name cannot contain control characters.');return name;}
 function fill(id,pins,value){const e=$(id);e.replaceChildren();for(const pin of pins){const o=document.createElement('option');o.value=String(pin);o.textContent=pin===0?'Not connected':'GPIO'+pin;e.append(o)}e.value=String(value);if(!pins.includes(Number(value)))e.value=String(pins[0]);}
-function profileChanged(preset){const p=Number($('profile').value),pins=p<2?safe.filter(v=>v<=18):safe;for(const id of ['power','reset','pled','hdd'])fill(id,pins,preset?({power:4,reset:5,pled:6,hdd:7})[id]:$(id).value);fill('rgb',safe,preset?(p===1?48:21):$('rgb').value);fill('external_rgb',pins,preset?8:$('external_rgb').value);fill('case_pled_out',[0,...pins],preset?0:$('case_pled_out').value);$('profile-note').textContent=p===0?'Zero preset: onboard RGB GPIO21. Verify your board is the Waveshare model.':p===1?'Super Mini preset: RGB GPIO48 is a starting assumption. Check your exact seller schematic/pinout and change it here if different.':'Custom: select only pins actually exposed and unused on your module.';}
-function validate(){if(!loaded)return false;const pins=['power','reset','pled','hdd'].map(id=>Number($(id).value));if(new Set(pins).size!==4)throw Error('Power, reset, PLED and HDD pins must differ.');if(pins.includes(Number($('rgb').value)))throw Error('RGB GPIO conflicts with another function.');if(pins.includes(Number($('external_rgb').value))||$('external_rgb').value===$('rgb').value)throw Error('External LED GPIO conflicts with another function or the onboard RGB pin.');const mono=Number($('case_pled_out').value);if(mono && (pins.includes(mono)||mono===Number($('rgb').value)||mono===Number($('external_rgb').value)))throw Error('Ordinary case LED GPIO must be unique.');const eob=Number($('off_brightness').value);if($('off_brightness').value===''||!Number.isInteger(eob)||eob<0||eob>64)throw Error('Choose PC off brightness from 0 to 64.');const eb=Number($('on_brightness').value);if($('on_brightness').value===''||!Number.isInteger(eb)||eb<0||eb>64)throw Error('Choose PC on brightness from 0 to 64.');return true;}
+function profileChanged(preset){
+    const p=Number($('profile').value),pins=p===2?safe.filter(v=>v!==10):safe.filter(v=>v<=18&&v!==10);
+    for(const id of ['power','reset','pled','hdd'])fill(id,pins,preset?({power:4,reset:5,pled:6,hdd:7})[id]:$(id).value);
+    fill('rgb',safe.filter(v=>v!==10),preset?(p===1?48:21):$('rgb').value);
+    fill('external_rgb',pins,preset?8:$('external_rgb').value);
+    fill('case_pled_out',[0,...pins],preset?(p===3?9:0):$('case_pled_out').value);
+    fill('case_power_in',[0,...pins],preset?11:$('case_power_in').value);
+    $('profile-note').textContent=p===3?'PCB Rev M/N preset: case LED GPIO9, case switch GPIO11, onboard RGB GPIO21. GPIO10 remains fixed for PSU trip. Confirm actual PCB and wiring.':p===0?'Zero preset: onboard RGB GPIO21. Verify your board is the Waveshare model.':p===1?'Super Mini preset: RGB GPIO48 is a starting assumption. Check your exact seller schematic/pinout and change it here if different.':'Custom: select only pins actually exposed and unused on your module.';
+}
+function validate(){
+    if(!loaded)return false;
+    const pins=['power','reset','pled','hdd'].map(id=>Number($(id).value));
+    if(new Set(pins).size!==4)throw Error('Power, reset, PLED and HDD pins must differ.');
+    const rgb=Number($('rgb').value),ext=Number($('external_rgb').value),mono=Number($('case_pled_out').value),button=Number($('case_power_in').value);
+    if(pins.includes(rgb))throw Error('RGB GPIO conflicts with another function.');
+    if(pins.includes(ext)||ext===rgb)throw Error('External LED GPIO conflicts with another function or the onboard RGB pin.');
+    if(mono && [...pins,rgb,ext].includes(mono))throw Error('Ordinary case LED GPIO must be unique.');
+    if(button && [...pins,rgb,ext,mono].includes(button))throw Error('Case power switch GPIO conflicts with another function.');
+    if([...pins,rgb,ext,mono,button].includes(10))throw Error('GPIO10 is reserved for the PSU emergency trip.');
+    const p=Number($('profile').value),allowed=pin=>safe.includes(pin)&&pin!==10&&(p===2||pin<=18);
+    if(![0,1,2,3].includes(p)||!pins.every(allowed)||!safe.includes(rgb)||!allowed(ext)||(mono&&!allowed(mono))||(button&&!allowed(button)))throw Error('Select GPIOs exposed on the chosen board.');
+    for(const [id,desc] of [['off_brightness','off'],['on_brightness','on']]){
+        const v=Number($(id).value);if($(id).value===''||!Number.isInteger(v)||v<0||v>64)throw Error('Choose PC '+desc+' brightness from 0 to 64.');
+    }
+    return true;
+}
 async function request(options){const r=await fetch('/api/settings',{cache:'no-store',credentials:'same-origin',...options});const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed ('+r.status+')');return data;}
 async function nameRequest(options={}){const r=await fetch('/api/device-name',{cache:'no-store',credentials:'same-origin',...options});const data=await r.json();if(!r.ok)throw Error(data.error||'Device name request failed');return data;}
 async function loadDeviceName(){try{const data=await nameRequest();if(typeof data.device_name!=='string')throw Error('Could not load device name');$('device-name').value=data.device_name;nameLoaded=true;$('device-name-save').disabled=false;$('device-name-message').textContent='Current name loaded.';}catch(e){$('device-name-message').textContent=e.message;}}
 $('device-name-form').addEventListener('submit',async e=>{e.preventDefault();try{if(!nameLoaded||$('device-name-save').disabled)return;const name=validateDeviceName($('device-name').value);if(!confirm('Save this PC name and restart the controller? Existing Matter pairing is retained; Alexa may need renaming or re-pairing to show the new name.'))return;$('device-name-save').disabled=true;$('save').disabled=true;$('device-name-message').textContent='Saving name…';await nameRequest({method:'POST',headers:{'X-Mini-IPMI':'1','X-Confirm':'YES'},body:new URLSearchParams({device_name:name})});$('device-name-message').textContent='Name saved. Restarting; reloading in 15 seconds…';setTimeout(()=>location.reload(),15000);}catch(e){$('device-name-message').textContent=e.message;$('device-name-save').disabled=!nameLoaded;$('save').disabled=!loaded;}});
 $('profile').addEventListener('change',()=>profileChanged(true));
-$('settings').addEventListener('submit',async e=>{e.preventDefault();try{if(!validate())return;if(!confirm('Save these GPIO assignments and restart the controller? Check the numbers against your wiring first.'))return;$('save').disabled=true;$('device-name-save').disabled=true;$('message').textContent='Saving… keep the controller powered.';const body=new URLSearchParams();for(const id of ['profile','power','reset','pled','hdd','rgb','rgb_order','external_rgb','external_rgb_order','case_pled_out','on_brightness','off_brightness'])body.set(id,$(id).value);await request({method:'POST',headers:{'X-Mini-IPMI':'1','X-Confirm':'YES'},body});$('message').textContent='Saved. Restarting; reloading in 15 seconds…';setTimeout(()=>location.reload(),15000);}catch(err){$('message').textContent=err.message;$('save').disabled=!loaded;$('device-name-save').disabled=!nameLoaded;}});
-async function load(){try{const s=await request();for(const id of ['profile','rgb_order','external_rgb_order','case_pled_out','on_brightness','off_brightness'])$(id).value=String(s[id]);for(const id of ['power','reset','pled','hdd','rgb','external_rgb','case_pled_out'])fill(id,id==='case_pled_out'?[0,...safe]:safe,s[id]);profileChanged(false);loaded=true;redrawPreview();$('save').disabled=false;$('message').textContent='Current settings loaded.';$('control-note').textContent=s.power_control_enabled?'Power control is enabled in this firmware.':'Power outputs are locked in Config.h until bench-tested. GPIO settings do not unlock them.';}catch(err){$('message').textContent=err.message;}}
+$('load-preset').addEventListener('click',()=>{if(loaded&&confirm('Load this PCB preset into the form? No hardware changes until Save and restart.'))profileChanged(true);});
+$('settings').addEventListener('submit',async e=>{e.preventDefault();try{if(!validate())return;if(!confirm('Save these GPIO assignments and restart the controller? Check the numbers against your wiring first.'))return;$('save').disabled=true;$('device-name-save').disabled=true;$('message').textContent='Saving… keep the controller powered.';const body=new URLSearchParams();for(const id of ['profile','power','reset','pled','hdd','rgb','rgb_order','external_rgb','external_rgb_order','case_pled_out','on_brightness','off_brightness','case_power_in'])body.set(id,$(id).value);await request({method:'POST',headers:{'X-Mini-IPMI':'1','X-Confirm':'YES'},body});$('message').textContent='Saved. Restarting; reloading in 15 seconds…';setTimeout(()=>location.reload(),15000);}catch(err){$('message').textContent=err.message;$('save').disabled=!loaded;$('device-name-save').disabled=!nameLoaded;}});
+async function load(){try{const s=await request();for(const id of ['profile','rgb_order','external_rgb_order','case_pled_out','on_brightness','off_brightness'])$(id).value=String(s[id]);for(const id of ['power','reset','pled','hdd','rgb','external_rgb','case_pled_out','case_power_in'])fill(id,['case_pled_out','case_power_in'].includes(id)?[0,...safe]:safe,s[id]??(id==='case_power_in'?11:0));profileChanged(false);loaded=true;redrawPreview();$('save').disabled=false;$('message').textContent='Current settings loaded.';$('control-note').textContent=s.power_control_enabled?'Power control is enabled in this firmware.':'Power outputs are locked in Config.h until bench-tested. GPIO settings do not unlock them.';}catch(err){$('message').textContent=err.message;}}
 
 // The shared LED preview is cosmetic; the separate colours POST applies live.
 let previewMode='on', previewColour=[0,255,0], currentStatusIndex=null, previewOverride=null;
@@ -207,27 +239,28 @@ async function pollStatusOnce(){
 
 
 // Backups are deliberately credential-free and versioned for future releases.
-const backupPinFields=['profile','power','reset','pled','hdd','rgb','rgb_order','external_rgb','external_rgb_order','case_pled_out','on_brightness','off_brightness'];
+const backupPinFields=['profile','power','reset','pled','hdd','rgb','rgb_order','external_rgb','external_rgb_order','case_pled_out','on_brightness','off_brightness','case_power_in'];
 const backupThermalFields=['gpio_a','gpio_b','sensor_type_a','sensor_type_b','warning_c','critical_c','rise_tenths','auto_shutdown','protection_enabled'];
+function pinFieldsFor(version){return backupPinFields.filter(k=>!(version===2&&k==='case_pled_out')&&!(version<6&&k==='case_power_in'));}
 function checkBackup(data){
-    if(!data||typeof data!=='object'||Array.isArray(data)||data.format!=='pc-mini-ipmi-config'||![2,3,4,5].includes(data.version)||
+    if(!data||typeof data!=='object'||Array.isArray(data)||data.format!=='pc-mini-ipmi-config'||![2,3,4,5,6].includes(data.version)||
        !data.pins||typeof data.pins!=='object'||Array.isArray(data.pins)||
-       Object.keys(data.pins).length!==(data.version===2?backupPinFields.length-1:backupPinFields.length) ||
-       backupPinFields.filter(k=>data.version!==2||k!=='case_pled_out').some(k=>!Number.isInteger(data.pins[k])||data.pins[k]<0||data.pins[k]>255)||
+       Object.keys(data.pins).length!==pinFieldsFor(data.version).length ||
+       pinFieldsFor(data.version).some(k=>!Number.isInteger(data.pins[k])||data.pins[k]<0||data.pins[k]>255)||
        typeof data.device_name!=='string'||!data.device_name.length||new TextEncoder().encode(data.device_name).length>32||
        !Array.isArray(data.status_colours)||data.status_colours.length!==9||
-       data.status_colours.some(n=>!Number.isInteger(n)||n<0||n>=15))throw Error('Invalid or unsupported backup. Expected PC Mini IPMI JSON version 2, 3, 4 or 5.');
+       data.status_colours.some(n=>!Number.isInteger(n)||n<0||n>=15))throw Error('Invalid or unsupported backup. Expected PC Mini IPMI JSON version 2, 3, 4, 5 or 6.');
     if(data.version>=4){
         const t=data.thermal,keys=data.version===4?backupThermalFields.slice(0,8):backupThermalFields;
         if(!t||typeof t!=='object'||Array.isArray(t)||Object.keys(t).length!==keys.length||
            keys.some(k=>!Number.isInteger(t[k])||t[k]<0||t[k]>255)||
-           ![0,1,...(data.version===5?[2]:[])].includes(t.sensor_type_a)||
-           ![0,1,...(data.version===5?[2]:[])].includes(t.sensor_type_b)||
+           ![0,1,...(data.version>=5?[2]:[])].includes(t.sensor_type_a)||
+           ![0,1,...(data.version>=5?[2]:[])].includes(t.sensor_type_b)||
            !thermalPins.includes(t.gpio_a)||!thermalPins.includes(t.gpio_b)||
            (t.sensor_type_a!==2 && t.sensor_type_b!==2 && t.gpio_a===t.gpio_b)||
            t.warning_c<30||t.warning_c>100||t.critical_c<=t.warning_c+4||t.critical_c>110||
            t.rise_tenths<5||t.rise_tenths>100||![0,1].includes(t.auto_shutdown)||
-           (data.version===5 && (![0,1].includes(t.protection_enabled)||
+           (data.version>=5 && (![0,1].includes(t.protection_enabled)||
              (t.auto_shutdown===1 && (t.protection_enabled===0 || (t.sensor_type_a===2 && t.sensor_type_b===2))))))
             throw Error('Invalid sensor types, GPIOs or thermal settings in backup.');
     }
@@ -246,7 +279,7 @@ $('config-import').addEventListener('click',async()=>{
         const cfg=checkBackup(JSON.parse(await file.text()));
         if(!confirm('Import this configuration and restart? Wrong GPIO mapping can damage connected hardware. Wi-Fi and web passwords are not changed.'))return;
         const body=new URLSearchParams({format:cfg.format,version:String(cfg.version),device_name:cfg.device_name});
-        for(const key of backupPinFields){if(cfg.version===2 && key==='case_pled_out')continue;body.set(key,String(cfg.pins[key]));}
+        for(const key of pinFieldsFor(cfg.version))body.set(key,String(cfg.pins[key]));
         cfg.status_colours.forEach((value,i)=>body.set('state_'+i,String(value)));
         if(cfg.version>=4)for(const key of (cfg.version===4?backupThermalFields.slice(0,8):backupThermalFields))body.set(key,String(cfg.thermal[key]));
         $('config-import').disabled=true;$('config-message').textContent='Importing and validating settings...';
@@ -261,7 +294,10 @@ function secondsText(s){
     s=Math.floor(s);const days=Math.floor(s/86400),hours=Math.floor(s%86400/3600),min=Math.floor(s%3600/60);
     return (days?days+'d ':'')+hours+'h '+String(min).padStart(2,'0')+'m';
 }
+let historyPending=false;
 async function loadHistory(){
+    if(historyPending)return;
+    historyPending=true;$('history-clear').disabled=true;$('history-refresh').disabled=true;
     try{
         const r=await fetch('/api/power-history',{cache:'no-store',credentials:'same-origin'});
         const data=await r.json();if(!r.ok)throw Error(data.error||'History request failed');
@@ -280,8 +316,47 @@ async function loadHistory(){
         if(!data.events.length){const row=document.createElement('tr');const cell=document.createElement('td');cell.colSpan=4;cell.textContent='No events yet';row.append(cell);body.append(row);}
         $('history-message').textContent=!data.storage_ok?'Persistent history paused to protect NVS space for Matter and saved settings. Existing events are still available.':data.time_synced?'UTC clock synchronised. Export CSV for all '+data.events.length+' saved events.':'No NTP time yet; CSV includes boot numbers and uptime offsets.';
     }catch(error){$('history-message').textContent='History unavailable: '+error.message;}
+    finally{historyPending=false;$('history-clear').disabled=false;$('history-refresh').disabled=false;}
 }
 $('history-refresh').addEventListener('click',loadHistory);
+async function loadNvsUsage(){
+    if($('nvs-refresh').disabled)return;
+    $('nvs-refresh').disabled=true;$('nvs-message').textContent='Reading storage…';
+    try{
+        const r=await fetch('/api/nvs',{cache:'no-store',credentials:'same-origin'});
+        const data=await r.json();if(!r.ok)throw Error(data.error||'NVS request failed');
+        if(!Array.isArray(data.namespaces))throw Error('Invalid NVS response');
+        $('nvs-used').textContent=data.used+' / '+data.total;
+        $('nvs-available').textContent=data.available;
+        $('nvs-reserved').textContent=data.reserved;
+        $('nvs-history').textContent=data.history?'Dedicated history NVS: '+data.history.used+' / '+data.history.total+' used, '+data.history.available+' available.':'No dedicated history NVS reported (stock layout or unavailable).';
+        const body=$('nvs-rows');body.replaceChildren();
+        for(const entry of data.namespaces){
+            const row=document.createElement('tr');
+            for(const value of [entry.name,entry.entries===null?'Unknown':entry.entries,entry.keys]){
+                const td=document.createElement('td');td.textContent=String(value);row.append(td);
+            }
+            body.append(row);
+        }
+        $('nvs-message').textContent=data.namespace_count+' namespaces; '+data.other+' used entries in unlisted/empty namespaces or metadata.'+(data.partial?' Partial snapshot; retry.':'');
+    }catch(error){$('nvs-message').textContent='NVS unavailable: '+error.message;}
+    finally{$('nvs-refresh').disabled=false;}
+}
+$('nvs-refresh').addEventListener('click',loadNvsUsage);
+$('history-clear').addEventListener('click',async()=>{
+    if(historyPending)return;
+    if(!confirm('Permanently delete all saved power history? Export CSV first if you want a copy. Wi-Fi, Matter pairing, safety settings and current uptime are unchanged.'))return;
+    historyPending=true;$('history-clear').disabled=true;$('history-refresh').disabled=true;
+    let message='';
+    try{
+        const r=await fetch('/api/power-history/clear',{method:'POST',cache:'no-store',credentials:'same-origin',headers:{'X-Mini-IPMI':'1','X-Confirm':'YES'}});
+        const d=await r.json();if(!r.ok||!d.cleared)throw Error(d.error||'Could not clear history');
+        message=d.storage_ok?'Power history cleared. Future events will be logged.':'Power history cleared. Logging remains paused to reserve NVS space.';
+    }catch(error){message='Clear failed: '+error.message;}
+    finally{historyPending=false;$('history-clear').disabled=false;$('history-refresh').disabled=false;}
+    await loadHistory();$('history-message').textContent=message;
+    await loadNvsUsage();
+});
 
 initialisePreview();load();loadDeviceName();loadColours();pollStatus();loadHistory();
 

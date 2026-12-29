@@ -8,7 +8,7 @@ constexpr char WEB_USERNAME[] = "admin";
 constexpr char WEB_PASSWORD[] = "CHANGE_ME"; // Choose at least 12 characters.
 constexpr char DEVICE_HOSTNAME[] = "pc-ipmi";
 constexpr char DEVICE_NAME[] = "PC Mini IPMI";
-constexpr char FIRMWARE_VERSION[] = "0.4.7-thermal-preview";
+constexpr char FIRMWARE_VERSION[] = "0.4.8-matter-preview.7";
 
 // GPIO defaults and board profiles are in PinSettings.h. Change them in /settings.
 // Power/reset are active HIGH optocoupler LED drivers; fit series resistors.
@@ -22,7 +22,7 @@ constexpr bool ENABLE_RELAYS = ENABLE_POWER_CONTROL; // Compatibility alias.
 // With no GPIO11 button INPUT_PULLUP reads released and does nothing.
 // This does not alter the persisted PC Lock or GPIO10 PSU-trip logic.
 constexpr bool ENABLE_CASE_POWER_INPUT = true;
-constexpr uint8_t CASE_POWER_INPUT_GPIO = 11;
+// The actual input GPIO comes from the saved board/pin record (0 disables it).
 constexpr uint32_t CASE_POWER_DEBOUNCE_MS = 30;
 
 // Optional optocoupler output: collector -> GPIO6; emitter -> ESP32 GND.
@@ -38,13 +38,17 @@ constexpr bool HDD_LED_ACTIVE_LOW = true;
 constexpr unsigned HDD_WINDOW_MS = 1000;
 
 // ESP32-S3 Matter over Wi-Fi. Hardware outputs remain locked until bench-tested.
+// Capability flag only: the persisted runtime preference defaults to OFF.
 constexpr bool ENABLE_MATTER = true;
+// Temporary preview diagnostics: SDK logs and public events over USB for
+// commissioning and the first minute of a normal Matter boot.
+constexpr bool ENABLE_MATTER_SERIAL_TRACE = true;
 constexpr bool ENABLE_MATTER_POWER_CONTROL = false;
 constexpr bool EXPOSE_MATTER_RECOVERY = true;
 constexpr char MATTER_DEVICE_NAME[] = "Gaming PC";
 constexpr unsigned MATTER_COMMAND_MAX_AGE_MS = 2000;
-// Default: complete the protected setup-Wi-Fi page, then pair Matter.
-// Custom builds with valid WEB credentials can instead obtain Wi-Fi via Matter BLE.
+// Configure Wi-Fi and the web login first. Matter is started only after an
+// authenticated one-shot pairing request or a saved successfully paired state.
 
 constexpr unsigned POWER_TAP_MS = 300;
 constexpr unsigned RESET_TAP_MS = 300;

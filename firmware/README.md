@@ -1,4 +1,10 @@
+> **Current preview.7 — PCB presets and live hardware diagnostics:** Rev M/N defaults on new installations only; existing GPIO assignments, Wi-Fi, Matter and history retained. The single-app USB update layout is unchanged. [Build, update and hardware test instructions](../RELEASE_NOTES_v0.4.8-matter-preview.7.md).
+
 # Windows sensor service bridge (experimental v0.4.2)
+
+> **Historical preview.5:** Optional PSRAM allocation and memory/firmware diagnostics. Existing preview.4 devices retain the same layout and can update via app-only OTA. Select QSPI PSRAM only on appropriate hardware; boards without PSRAM use the same source with PSRAM disabled. [Build and test notes](../RELEASE_NOTES_v0.4.8-matter-preview.5.md).
+
+> **Historical preview.4 storage layout:** Existing stock-layout 4 MB devices must use the [one-time USB migration](../RELEASE_NOTES_v0.4.8-matter-preview.4.md) before ordinary upload to preserve settings, Wi-Fi and Matter. Fresh installs use the new sketch partition table; subsequent OTA on the migrated layout is unchanged.
 
 This source adds `MINI_IPMI?` identity detection for the companion Windows
 EmojiPad Sensor Service bridge. USB descriptor mode remains unchanged;
@@ -37,6 +43,10 @@ This source package adds two optional 100K B3950 NTC inputs, automatic probe pre
 > **Current LED design:** Both physical WS2812 outputs always run and share one PC-on/off brightness pair. Configure the GPIOs and colour ordering separately under **Power / status LEDs**. Older enable/brightness fields are retained only for reading NVS records. See [RELEASE-NOTES-SHARED-LEDS.md](RELEASE-NOTES-SHARED-LEDS.md) for the current API and behaviour.
 
 > **Matter Identify added (source only):** An Identify request from a compatible Matter controller temporarily flashes both status LEDs white/off, then restores normal colours and brightness. See [RELEASE-NOTES-MATTER-IDENTIFY.md](RELEASE-NOTES-MATTER-IDENTIFY.md) for behaviour, safety priority and testing.
+
+> **Matter commissioning preview:** See [v0.4.8 release notes](../RELEASE_NOTES_v0.4.8-matter-preview.md) for default-off startup, private manual codes, Wi-Fi-only pairing, the five-minute window and recovery.
+
+> **Web transfer diagnostic preview:** The static gzip pages now use small paced nonblocking TCP writes with a bounded body retry loop and serial heap/transfer counters. See [webfix preview release notes](../RELEASE_NOTES_v0.4.7-webfix-preview.md). This is source-only and requires ESP32 build and bench validation.
 
 > **New firmware-size optimisation:** The dashboard, settings and setup pages are now gzip-compressed in flash (46,731 fewer embedded asset bytes). Editable originals live under `web/`; see [RELEASE-NOTES-GZIP-OPTIMISATION.md](RELEASE-NOTES-GZIP-OPTIMISATION.md). Generated Arduino headers are included, so Python is not required just to compile. This revision is **not** hardware-compiled here.
 
@@ -94,7 +104,8 @@ Start with **RECOVER.md** if the existing board repeatedly reports
 v0.3.1 started Matter first; Arduino Wi-Fi then attempted to create a second
 `WIFI_STA_DEF` interface. v0.3.2 initialises Arduino station mode before creating
 Matter endpoints/starting Matter, and begins the configured Wi-Fi connection
-before Matter startup. This also handles custom BLE-only commissioning builds.
+before Matter startup. Current builds require the independent Wi-Fi setup;
+Matter is deferred until the requested station connection has usable IPv6.
 If Arduino station initialisation fails, Matter stays deferred and setup is tried
 instead. Normal startup does not wait indefinitely for Wi-Fi connectivity.
 
@@ -106,9 +117,7 @@ running an OTA app1 slot needs its actual active partition identified first.
 
 ## Ready-made images and first-boot setup
 
-Start with **QUICKSTART.md**. The bundle includes a full first-USB-flash image and
-an application-only recovery/browser OTA image for the S3 Zero. Neither contains personal
-Wi-Fi/login credentials. Default RGB is GPIO21, GRB, low brightness 16/255.
+Start with the current preview.6 notes and **QUICKSTART.md**. This source bundle contains no prebuilt binaries. Compile and stage the verified full-flash and application-only images with the supplied tools. Default RGB is GPIO21, GRB, low brightness 16/255.
 
 After the first flash, the controller starts a WPA2-protected setup access point
 and blinks white. Close Scarab, open Serial Monitor at 115200, select newline, and
@@ -120,8 +129,9 @@ for an open network, otherwise use 8–63 characters. The dashboard password nee
 12–96 printable characters. The setup password stays the same over reboots while
 its stored key survives; full erase generates a new one.
 
-Matter starts after this setup on the following boot. It remains separate from
-the USB Scarab protocol. Pair it using MATTER? or the dashboard pairing panel.
+Matter is disabled on the following boot unless it was previously enabled and
+paired. It remains separate from the USB Scarab protocol. Use the dashboard
+Matter integration panel to prepare a code and start a one-shot pairing boot.
 
 **Changing Wi-Fi later:** close Scarab and send **SETUP** over USB. This reserves
 maintenance, holds outputs off and restarts into setup mode. Reopen Serial Monitor
@@ -156,18 +166,16 @@ memory during pairing still needs testing on your board.
 4. Select **ESP32S3 Dev Module**. Use **USB Mode: Hardware CDC and JTAG** and
    **USB CDC On Boot: Enabled**. Connect the board's native USB/data port for
    Scarab; a separate UART/USB bridge port may be present on your board.
-5. Select **Flash Mode: DIO 80MHz**, **Flash Size: 4MB** and **Partition Scheme: No FS (2MB APP x2)** for
-   the validated portable setup. The actual application fits this layout and
-   browser OTA uses the second app slot. Larger-flash boards can use these same
-   first 4 MB; changing partitions later requires a USB flash.
+5. Select **Flash Mode: DIO 80MHz**, **Flash Size: 4MB** and **Partition Scheme: Huge APP**.
+   The sketch-specific partitions.csv defines the real 3,968 KiB factory app;
+   use the explicit upload.maximum_size override in the current release notes.
+   The initial layout change is a USB migration, not an app-only upload.
 6. Leave **PSRAM: Disabled** for the first build. If enabled later, match QSPI/OPI
    to the exact module. Incorrect PSRAM or flash-mode settings can prevent boot.
 7. Leave the credential placeholders for first-boot web setup, or set valid Wi-Fi
    and web credentials in Config.h to bypass it in a custom build. Saved NVS
    credentials take precedence. Leave both control-enable flags false while testing.
-8. Upload via USB. If needed, hold BOOT and tap RESET to enter the bootloader.
-   An initial full erase of a fresh board is reasonable; later full erases delete
-   Matter pairing and stored Wi-Fi credentials. Do not erase flash for ordinary OTA.
+8. For a configured board, follow the exact-layout migration or single-app update in the current notes. A fresh board may be full-flashed. Never erase a configured board to update. If needed, hold BOOT and tap RESET to enter bootloader.
 
 The initial GPIO assignments are 4/5/6/7, with the S3 Zero RGB preset. Once the
 dashboard is reachable, use **Hardware & controller → Configure PC name, GPIO pins & onboard
@@ -177,33 +185,47 @@ Do not select the old Pico board or reuse its BOOTSEL process.
 
 ## Wi-Fi and Matter pairing
 
-The supplied images use the first-boot setup above. Custom source builds may use
-valid compiled Wi-Fi/web credentials instead. If a custom build has a valid web
-login but leaves Wi-Fi placeholders, Matter BLE pairing can supply the Wi-Fi
-credentials. Keep the Echo on the same LAN.
+Since v0.4.8-matter-preview the controller does not start Matter automatically
+on fresh boards or upgrades without a saved enable preference. The normal web
+interface and physical/USB features are independent of Matter.
 
-Arduino Wi-Fi station mode is initialised before any Matter endpoint begins.
-After setup, the firmware does not block waiting for pairing. Serial telemetry
-and the web server continue running while Matter is unpaired. Matter owns mDNS.
-Use the IP address from the router or WIFI? diagnostics for dashboard access;
-this build does not register a separate pc-ipmi.local dashboard service.
+1. Complete the protected Wi-Fi and dashboard login setup. Connect the
+   phone/controller and Mini IPMI to the same LAN, with local IPv6 and mDNS.
+2. Open the dashboard **Matter integration** panel (linked from Settings).
+   Press **Prepare pairing code** and keep the 11-digit code visible. A new
+   code is generated from a random valid setup PIN and discriminator; the
+   preview expires after five minutes, or is replaced by another preparation.
+3. Select **Wi-Fi only (recommended)** and click **Start pairing**. The
+   authenticated request stores a one-time boot record. The ESP32 restarts
+   with no HTTP listener, waits for Wi-Fi/IPv6 and starts the Matter stack
+   with CHIPoBLE disabled. Use the displayed manual code in your Matter
+   controller's on-network add-device flow.
+4. If the controller app requires Bluetooth discovery, retry with
+   **Bluetooth-assisted (fallback)**. The actual transport is selected
+   before any Matter endpoint is created.
+5. Success saves the enabled preference and restarts into ordinary paired
+   operation using Wi-Fi only. The web server is opened after the retained
+   fabric is confirmed and BLE-release notification (or a short bounded wait).
+   On timeout or a physical reset during pairing, the consumed request is
+   gone and the controller returns to web-only mode. Use USB **MATTER OFF**
+   to cancel or disable without clearing saved fabric credentials.
+6. Existing fabrics can be restored by starting pairing again after
+   disabling; if they are already committed a second commissioning is not
+   needed. To pair new controllers after an explicit reset, prepare a fresh
+   code.
+7. **WIFI?** reports current heap and whether Matter/HTTP are running.
+   **MATTER?** reports the active one-shot pairing code and time remaining
+   over USB at 115200; do not share the code. The normal dashboard also
+   shows free heap and the largest available block.
+8. Inspect /api/matter after pairing for actual endpoint IDs. With recovery
+   exposed, creation order is power, reset, force off, CPU temperature,
+   GPU temperature, then PC Status. Rename labels in Alexa if necessary.
 
-1. Close Scarab so Serial Monitor can open the native USB COM port.
-2. Send **MATTER?** at 115200 with newline termination. It prints the pairing
-   code and QR URL while unpaired. **WIFI?** prints IP, MAC, flash/PSRAM sizes,
-   pairing state and OTA availability without printing passwords.
-3. In the Alexa app, add a Matter device and enter the printed code. A compatible
-   Matter-enabled Echo at home is required. Wi-Fi Matter does not need a Thread
-   border router. Keep phone Bluetooth enabled during initial pairing.
-4. Once Wi-Fi is available, open `http://BOARD-IP/` and log in. The dashboard's
-   **Matter pairing** button also shows the code while unpaired.
-5. Inspect `/api/matter` after pairing for the actual endpoint-ID mapping. With
-   recovery exposed, creation order is power, reset, force off, CPU temperature,
-   GPU temperature, then PC Status. The firmware supplies the root name and semantic tags;
-   Alexa may ignore endpoint labels and assign generic names. Rename its discovered
-   controls/sensors to the logical names in the table if needed.
-6. Close Serial Monitor, start Scarab, and verify WHO_ARE_YOU? recognition and
-   temperatures. Its Firmware/Screensaver uploads are unsupported on this build.
+No separate dashboard mDNS responder is created. Use the IP from WIFI? or
+your router. Wi-Fi must be independently configured even if you choose
+Bluetooth-assisted Matter pairing. Wi-Fi-only support is verified against
+the Arduino-ESP32 3.3.12 source API, but actual phone/hub interoperability
+and RAM performance require bench testing.
 
 This is a development Matter device using the core's development attestation
 credentials, not a certified product. The user confirmed v0.3.2 commissioning, three plug endpoints and both temperature
@@ -262,19 +284,20 @@ it can refresh. Physical LED brightness affects only the pixels, not the dashboa
 
 ## Reset Matter pairing
 
-Under **Matter pairing**, choose **Reset Matter pairing** and confirm. This removes
+Under **Matter integration**, choose **Remove all Matter pairings** and confirm. This removes
 **all** Matter controller/fabric pairings and restarts the ESP32. It is distinct
 from the PC reset plug/button and never pulses a PC output. The existing
 ipmi-network (Wi-Fi, dashboard login, setup key) and ipmi-pins records remain.
 The SDK resets its radio credentials; normal startup reloads ours and reconnects.
-Compiled credential overrides are also supported. A custom BLE-only build relying
-on Matter for Wi-Fi is refused until independent Wi-Fi settings are saved.
+Compiled credential overrides are also supported. Independent Wi-Fi and the
+web login are required. Matter will be disabled on the following boot.
 
 The authenticated POST requires X-Mini-IPMI:1 and X-Confirm:YES. It refuses while
 an action, cooldown, queued command, OTA or restart is in progress. Maintenance is
 reserved atomically, outputs held LOW and HDD sampling paused. The response is
 sent before a one-second delayed CHIP-task call to the SDK's decommission method.
-If scheduling fails, the existing pairing remains and HDD sampling resumes.
+If scheduling fails, the existing pairing remains and HDD sampling resumes;
+the saved Matter preference has already been disabled for the next boot.
 Do not use full erase/reflash to perform this routine pairing reset.
 
 Remove the stale parent Gaming PC device in Alexa before resetting, then use the
@@ -493,7 +516,7 @@ conditions. Do not assume local commissioning proves remote operation. Alexa
 may take time to refresh state. The controller exposes no public web endpoint;
 use a VPN into your LAN if you also need remote dashboard access.
 
-## Browser OTA
+## Historical browser OTA (preview.5 and earlier only)
 
 The validated No FS layout has two 2 MB application slots. The dashboard enables
 OTA only when an inactive slot exists within the detected physical flash size.
@@ -529,7 +552,10 @@ X-Mini-IPMI:1; web reset/force-off, setup and settings saves require X-Confirm:Y
 | GET | /settings | GPIO and onboard WS2812 configuration page |
 | GET | /api/settings | Active GPIO/RGB settings |
 | POST | /api/settings | Validate and save GPIO/RGB settings, then restart |
-| GET | /api/matter | Pairing details while unpaired, endpoint IDs including status_light, status_text |
+| GET | /api/matter | Matter state, transport, heap and endpoint IDs; no pairing secrets |
+| POST | /api/matter/prepare | Generate and return a fresh private manual code, expires in 5 minutes |
+| POST | /api/matter/start | Confirm code + transport and arm one-shot commissioning reboot |
+| POST | /api/matter/disable | Disable Matter and restart, preserving existing fabric storage |
 | POST | /api/matter/reset | Confirmed removal of all Matter pairings and controller restart, retaining app configuration |
 | POST | /api/power/on | State-checked short power press |
 | POST | /api/power/shutdown | State-checked short power press |

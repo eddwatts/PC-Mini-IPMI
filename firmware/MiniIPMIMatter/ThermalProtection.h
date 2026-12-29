@@ -56,7 +56,7 @@ inline const char *thermalSettingsError(const ThermalSettings &t,const PinSettin
         return "GPIO10 is reserved for the PSU emergency trip output";
     if((a && !adc1Pin(t.gpioA)) || (b && !adc1Pin(t.gpioB)) || (a && b && t.gpioA==t.gpioB))
         return "Choose different supported ADC1 GPIOs for enabled thermistors (1, 2, 4-10; not GPIO3)";
-    const uint8_t used[]={p.power,p.reset,p.pled,p.hdd,p.rgb,p.externalRgb,p.casePled};
+    const uint8_t used[]={p.power,p.reset,p.pled,p.hdd,p.rgb,p.externalRgb,p.casePled,p.casePower};
     for(uint8_t u:used)if((a && t.gpioA==u) || (b && t.gpioB==u))
         return "Thermistor ADC pin conflicts with a control, LED or sensing GPIO";
     return nullptr;

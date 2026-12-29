@@ -32,7 +32,7 @@ bool queueMatterCommand(unsigned id,bool on) {
     uint32_t now=millis();
     portENTER_CRITICAL(&commandMux);
     const char *error=matterCommandPending?"refused: another command queued":ipmi::matterQueueError(id,on,
-        ENABLE_POWER_CONTROL && ENABLE_MATTER_POWER_CONTROL && ENABLE_PLED,
+        matterOperational.load() && matterFabricConfirmed.load() && ENABLE_POWER_CONTROL && ENABLE_MATTER_POWER_CONTROL && ENABLE_PLED,
         gateBusy || otaBusy || relayActive,gatePower,uint32_t(now-gateUpdatedAt),250);
     bool allowed=!error;
     if(allowed)matterCommandPending=true;
@@ -73,10 +73,7 @@ void publishMatter(intptr_t) {
     portENTER_CRITICAL(&commandMux);matterPublishPending=false;portEXIT_CRITICAL(&commandMux);
 }
 void pollMatterPublish(bool force=false) {
-    if(!matterStarted || (otaBusy && !force))return;
-    static bool lastPaired=Matter.isDeviceCommissioned();
-    const bool paired=Matter.isDeviceCommissioned();
-    if(paired!=lastPaired){logEvent(paired?"Matter pairing completed":"Matter pairings removed");lastPaired=paired;}
+    if(!matterStarted || !matterOperational.load() || (otaBusy && !force))return;
     static uint32_t lastPublish=0;
     uint32_t now=millis();if(!force && uint32_t(now-lastPublish)<1000)return;lastPublish=now;
     static bool lastKnownPower=false;
@@ -97,11 +94,46 @@ void pollMatterPublish(bool force=false) {
         portENTER_CRITICAL(&commandMux);matterPublishPending=false;portEXIT_CRITICAL(&commandMux);
     }
 }
+// This probe runs on the CHIP task. FabricCount alone can include a pending
+// fabric during commissioning; a disarmed fail-safe denotes a retained fabric.
+void probeRetainedMatterFabric(intptr_t) {
+    const bool fabric=Matter.isDeviceCommissioned();
+    const bool disarmed=chip::Server::GetInstance().GetFailSafeContext().IsFailSafeFullyDisarmed();
+    if(fabric && disarmed)matterFabricConfirmed.store(true);
+    traceMatterFabricProbe(fabric,disarmed);
+    matterFabricProbeDone.store(true);
+}
+void closeMatterPairWindow(intptr_t) {
+    auto &manager=chip::Server::GetInstance().GetCommissioningWindowManager();
+    if(manager.IsCommissioningWindowOpen())manager.CloseCommissioningWindow();
+}
 void setupMatter() {
-    if(!ENABLE_MATTER)return;
+    if(!ENABLE_MATTER || !matterBootPending())return;
     if(!stationNetworkReady){logEvent("Matter deferred until Arduino Wi-Fi station is ready");return;}
-    bool ok=Matter.selectNetwork(MATTER_NETWORK_WIFI);
-    ok=matterPower.begin(false) && ok;
+    const bool useBle=matterBootIntent==ipmi::MatterIntent::PairBle;
+    startMatterTrace();
+    Serial.printf("[MATTER] t=%lu starting %s; mode=%s; HTTP=%s\n",
+        static_cast<unsigned long>(millis()),useBle?"BLE-assisted":"Wi-Fi only",
+        matterInPairingBoot()?"pairing":"retained fabric",webStarted?"on":"off");
+    // Verified against Arduino-ESP32 3.3.12. The two-argument overload
+    // disables CHIPoBLE without touching the application's Wi-Fi connection.
+    if(!Matter.selectNetwork(MATTER_NETWORK_WIFI,!useBle) ||
+       Matter.isBLECommissioningEnabled()!=useBle ||
+       !Matter.setSetupPasscode(matterBootCredentials.passcode) ||
+       !Matter.setSetupDiscriminator(matterBootCredentials.discriminator)) {
+        logEvent("Matter transport or private pairing credentials rejected");return;
+    }
+    Matter.onEvent([](matterEvent_t event,const chip::DeviceLayer::ChipDeviceEvent*) {
+        traceMatterEvent(event);
+        if(event==MATTER_COMMISSIONING_COMPLETE)matterFabricConfirmed.store(true);
+        if(event==MATTER_FABRIC_REMOVED && !Matter.isDeviceCommissioned()) {
+            matterOperational.store(false);matterFabricConfirmed.store(false);matterFabricLost.store(true);
+        }
+    });
+    Matter.onBLEMemoryReleased([](){matterBleReleased.store(true);traceMatterNote("BLE memory released");});
+    matterCommands=xQueueCreate(1,sizeof(MatterCommand));
+    if(!matterCommands){logEvent("Matter queue allocation failed");return;}
+    bool ok=matterPower.begin(false);
     if(EXPOSE_MATTER_RECOVERY){ok=matterReset.begin(false) && ok;ok=matterForceOff.begin(false) && ok;}
     ok=matterCpuTemp.begin(0.0) && ok;ok=matterGpuTemp.begin(0.0) && ok;
     // Append after the original five endpoints; do not renumber existing devices.
@@ -133,14 +165,45 @@ void setupMatter() {
     }
     Matter.setDeviceName(deviceName.c_str());
     Matter.setProductName("PC Mini IPMI");Matter.setVendorName("PC Mini IPMI");
-    Matter.begin();matterStarted=Matter.getManualPairingCode().length()>0;
-    logEvent(matterStarted?"Matter Wi-Fi stack started":"Matter stack failed to start");
-    if(matterStarted)logEvent(Matter.isDeviceCommissioned()?"Matter pairing restored":"Matter ready for pairing");
+    printWebHeapDiagnostic("before Matter.begin");
+    Matter.begin();
+    // 3.3.12 generates these from the live provider after startup. Fail closed
+    // if the custom values were rejected and the stack used a factory PIN.
+    char expected[12];
+    const String actual=Matter.getManualPairingCode();
+    matterStarted=actual.length()>0;
+    if(!matterStarted || !ipmi::matterManualCode(matterBootCredentials,expected) || actual!=expected) {
+        logEvent("Matter startup or live pairing code verification failed");
+        if(matterStarted)chip::DeviceLayer::PlatformMgr().ScheduleWork(closeMatterPairWindow,0);
+        matterStarted=false;return;
+    }
+    verifyMatterQrIdentity(useBle);
+    matterStartedAt=millis();
+    Serial.printf("[MATTER] t=%lu stack ready; live pairing code matches; endpoints P=%u R=%u F=%u CPU=%u GPU=%u LED=%u\n",
+        static_cast<unsigned long>(matterStartedAt),unsigned(matterPower.getEndPointId()),
+        unsigned(matterReset.getEndPointId()),unsigned(matterForceOff.getEndPointId()),
+        unsigned(matterCpuTemp.getEndPointId()),unsigned(matterGpuTemp.getEndPointId()),unsigned(matterStatusLight.getEndPointId()));
+    printWebHeapDiagnostic("after Matter.begin");
+    logEvent(useBle?"Matter started: Bluetooth-assisted":"Matter started: Wi-Fi-only (BLE off)");
+    if(chip::DeviceLayer::PlatformMgr().ScheduleWork(probeRetainedMatterFabric,0)!=CHIP_NO_ERROR) {
+        logEvent("Matter retained fabric check could not be scheduled");matterFabricProbeDone.store(true);
+    }
 }
 void sendMatterStatus() {
     if(!authorised())return;
-    String out="{\"device_name\":"+jsonText(deviceName.c_str())+",\"started\":"+String(matterStarted?"true":"false")+",\"paired\":"+String(matterStarted && Matter.isDeviceCommissioned()?"true":"false");
-    if(matterStarted && !Matter.isDeviceCommissioned())out+=",\"pairing_code\":"+jsonText(Matter.getManualPairingCode().c_str())+",\"qr_url\":"+jsonText(Matter.getOnboardingQRCodeUrl().c_str());
-    out+=",\"endpoints\":{\"power\":"+String(matterPower.getEndPointId())+",\"reset\":"+String(matterReset.getEndPointId())+",\"force_off\":"+String(matterForceOff.getEndPointId())+",\"cpu_temperature\":"+String(matterCpuTemp.getEndPointId())+",\"gpu_temperature\":"+String(matterGpuTemp.getEndPointId())+",\"status_light\":"+String(matterStatusLight.getEndPointId())+"},\"status_text\":"+jsonText(ipmi::feedbackName(currentFeedback(millis()).state))+"}";
+    String out="{\"device_name\":"+jsonText(deviceName.c_str())+
+        ",\"supported\":"+String(ENABLE_MATTER?"true":"false")+
+        ",\"enabled\":"+String(matterStoredEnabled?"true":"false")+
+        ",\"started\":"+String(matterStarted?"true":"false")+
+        ",\"paired\":"+String(matterOperational.load()?"true":"false")+
+        ",\"ble\":"+String(matterStarted && Matter.isBLECommissioningEnabled()?"true":"false");
+    appendMemoryJson(out);
+    if(matterStarted)out+=",\"endpoints\":{\"power\":"+String(matterPower.getEndPointId())+
+        ",\"reset\":"+String(matterReset.getEndPointId())+
+        ",\"force_off\":"+String(matterForceOff.getEndPointId())+
+        ",\"cpu_temperature\":"+String(matterCpuTemp.getEndPointId())+
+        ",\"gpu_temperature\":"+String(matterGpuTemp.getEndPointId())+
+        ",\"status_light\":"+String(matterStatusLight.getEndPointId())+"}";
+    out+="}";
     server.send(200,"application/json",out);
 }

@@ -27,6 +27,9 @@ void requestMatterReset() {
         logEvent("Matter pairing reset refused: action, cooldown or maintenance");
         apiError(409,"Wait for current action, cooldown or maintenance");return;
     }
+    if(!disableMatterPreference()) {
+        otaBusy=false;apiError(500,"Could not clear Matter boot preference");return;
+    }
     relaysOff();stopHdd();pollFeedback(millis());pollMatterPublish(true);
     logEvent("Matter pairing reset requested; all Matter controllers will be removed");
     matterResetDue=millis()+1000;matterResetPending=true;
@@ -38,7 +41,7 @@ void pollMatterReset(uint32_t now) {
     matterResetPending=false;
     if(chip::DeviceLayer::PlatformMgr().ScheduleWork(performMatterReset,0)!=CHIP_NO_ERROR) {
         otaBusy=false;startHdd();
-        logEvent("Matter pairing reset failed to schedule; pairing retained");
+        logEvent("Matter pairing reset failed to schedule; fabric retained, Matter disabled on next boot");
     }
     // On success maintenance stays reserved until the SDK reboots the board.
 }

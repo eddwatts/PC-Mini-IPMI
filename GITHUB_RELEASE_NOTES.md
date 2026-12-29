@@ -1,4 +1,10 @@
+> **Current preview.7 — PCB presets and live hardware diagnostics:** Rev M/N defaults on new installations only; existing GPIO assignments, Wi-Fi, Matter and history retained. The single-app USB update layout is unchanged. [Build, update and hardware test instructions](RELEASE_NOTES_v0.4.8-matter-preview.7.md).
+
 # GitHub release draft — v0.4.7-preview.1
+
+> **Historical preview.5:** Optional PSRAM allocation and memory/firmware diagnostics. Existing preview.4 devices retain the same layout and can update via app-only OTA. Select QSPI PSRAM only on appropriate hardware; boards without PSRAM use the same source with PSRAM disabled. [Build and test notes](RELEASE_NOTES_v0.4.8-matter-preview.5.md).
+
+> **Preview.4 source testing:** See [partition migration, QR and validation](RELEASE_NOTES_v0.4.8-matter-preview.4.md). Do not publish a firmware binary until the target build and hardware migration are verified.
 
 **PC Mini IPMI** — an ESP32-S3 PC front-panel controller with local web
 management, optional Matter functionality and two independently monitored GPU
@@ -24,7 +30,7 @@ PCB to a live motherboard or PSU wiring.
 
 ## Before shipping hardware or binaries
 
-- Build with Arduino-ESP32 3.3.12, 4 MB flash, documented `no_fs` partition;
+- Build with Arduino-ESP32 3.3.12, 4 MB flash, custom single-app partition;
   verify the generated firmware remains under the selected application limit.
 - Bench test new-ESP32 first boot, NVS lock persistence, short/long case-button
   presses, DIRECT bypass, LED sensing and both NTC sensors.

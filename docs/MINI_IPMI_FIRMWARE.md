@@ -1,4 +1,10 @@
+> **Current preview.7 — PCB presets and live hardware diagnostics:** Rev M/N defaults on new installations only; existing GPIO assignments, Wi-Fi, Matter and history retained. The single-app USB update layout is unchanged. [Build, update and hardware test instructions](../RELEASE_NOTES_v0.4.8-matter-preview.7.md).
+
 # PC Mini IPMI firmware
+
+> **Historical preview.5:** Optional PSRAM allocation and memory/firmware diagnostics. Existing preview.4 devices retain the same layout and can update via app-only OTA. Select QSPI PSRAM only on appropriate hardware; boards without PSRAM use the same source with PSRAM disabled. [Build and test notes](../RELEASE_NOTES_v0.4.8-matter-preview.5.md).
+
+> **Historical preview.4 storage layout:** Existing stock-layout 4 MB devices must use the [one-time USB migration](../RELEASE_NOTES_v0.4.8-matter-preview.4.md) before ordinary upload to preserve settings, Wi-Fi and Matter. Fresh installs use the new sketch partition table; subsequent OTA on the migrated layout is unchanged.
 
 ## Purpose
 
@@ -59,8 +65,8 @@ The GPIO11 **physical case-button forwarding path** is separate from web/Matter 
 
 ## Interface and functions
 
-- **Web:** setup, authenticated dashboard, PC power history/CSV, settings, temperature thresholds, configurable status colours, GPIO mapping, firmware OTA, configuration backups and recent event log.
-- **Matter over Wi-Fi:** PC power (on/off style endpoint), momentary RESET, momentary FORCE OFF, CPU/GPU temperature telemetry and a status indicator. Pairing and available endpoints depend on configured firmware features and controller compatibility.
+- **Web:** setup, authenticated dashboard, PC power history/CSV, settings, temperature thresholds, configurable status colours, GPIO mapping, USB firmware update link, configuration backups and recent event log.
+- **Matter (off by default; dashboard-controlled, one-shot five-minute pairing):** PC power (on/off style endpoint), momentary RESET, momentary FORCE OFF, CPU/GPU temperature telemetry and a status indicator. Pairing and available endpoints depend on configured firmware features and controller compatibility.
 - **USB serial:** passive device identification and a legacy Scarab-compatible telemetry interface for the shared Rust sensor service, as well as serial diagnostics/recovery commands.
 - **Thermal:** two optional NTC channels, configurable sensor types (100K B3950 or Semitec 104GT-2), warnings and opt-in emergency response. Sensor presence checks exist; unconnected probes should not be treated as real temperature readings.
 - **PC Lock:** persisted manual lock; optional trip output on GPIO10. The external PSU-trip/relay path is experimental. It is not fail-safe when the microcontroller loses power or resets.
@@ -70,7 +76,7 @@ The GPIO11 **physical case-button forwarding path** is separate from web/Matter 
 Use the archive's `MiniIPMIMatter` Arduino sketch directory including all adjacent headers.
 
 1. Install Arduino-ESP32 **3.3.12**.
-2. Select **ESP32S3 Dev Module**, USB hardware CDC/JTAG, USB CDC on boot, 4 MB flash, DIO, **No FS (2 MB app ×2)** partitioning. The dual-slot layout is needed for this firmware's browser OTA behaviour.
+2. Select **ESP32S3 Dev Module**, USB hardware CDC/JTAG, USB CDC on boot, 4 MB flash, DIO, **Huge APP** menu with the sketch's custom single-app partition table. Use the current build command in the preview.6 notes.
 3. Confirm the board variant and flash settings, then compile `MiniIPMIMatter/MiniIPMIMatter.ino`.
 4. Flash over native USB (BOOT/RESET recovery where necessary). Don't erase existing NVS just to update firmware unless a full reset is intended.
 5. Check PC Lock, output states and the PLED input before connecting to the motherboard.
@@ -78,7 +84,7 @@ Use the archive's `MiniIPMIMatter` Arduino sketch directory including all adjace
 Example Arduino CLI settings from development:
 
 ```powershell
-arduino-cli compile --fqbn "esp32:esp32:esp32s3:CDCOnBoot=cdc,USBMode=hwcdc,FlashSize=4M,FlashMode=dio,PartitionScheme=no_fs" MiniIPMIMatter
+arduino-cli compile --fqbn "esp32:esp32:esp32s3:CDCOnBoot=cdc,USBMode=hwcdc,FlashSize=4M,FlashMode=dio,PartitionScheme=huge_app" --build-property upload.maximum_size=4063232 MiniIPMIMatter
 ```
 
 **Firmware size is close to the dual-slot partition limit**, so verify program flash usage against the actual partition and your toolchain version on every build. Check that no credentials or private test logs are embedded in a public binary/source release.

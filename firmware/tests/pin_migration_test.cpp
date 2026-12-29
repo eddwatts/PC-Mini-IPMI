@@ -19,5 +19,11 @@ int main(){
  s=preset(BoardProfile::Custom);s.externalRgbEnabled=1;s.externalRgb=s.rgb;s.rgbEnabled=0;assert(validatePins(s));
  s=preset(BoardProfile::Zero);s.power=8;assert(validatePins(s));s.externalRgbEnabled=1;assert(validatePins(s));
  s=preset(BoardProfile::Zero);s.externalBrightness=65;assert(validatePins(s));s=preset(BoardProfile::Zero);s.externalRgbOrder=2;assert(validatePins(s));s=preset(BoardProfile::Zero);s.externalRgbEnabled=2;assert(!validatePins(s));
+ Preview6PinSettings v3;v3.casePled=0;v3.externalBrightness=24;
+ assert(!decodePinRecord(&v3,sizeof(v3),decoded));
+ assert(decoded.casePled==0&&decoded.casePower==11&&decoded.externalBrightness==24&&decoded.profile==0);
+ v3.profile=2;v3.power=11;assert(!decodePinRecord(&v3,sizeof(v3),decoded));
+ assert(decoded.power==11&&decoded.casePower==0&&decoded.profile==2);
+ v3.reserved[0]=1;assert(decodePinRecord(&v3,sizeof(v3),decoded));
  puts("PASS: old pin record migration retains assignments/brightness/order, legacy enable flags ignored, new record round-trip, reserved pins/conflicts and bounds");
 }

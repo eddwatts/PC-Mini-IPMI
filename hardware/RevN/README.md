@@ -49,6 +49,6 @@ Check this remains intact if using older firmware. A first-time board should sta
 4. Print the board 1:1 and try the real cable housings and SW1.
 
 ## Bring-up
-- Set *Case power LED output GPIO* to 9 in Settings (firmware default is unassigned). A blue or white case LED will probably be dim through R10 at 3.3V.
+- Preview.7: select the PC Mini IPMI PCB Rev M/N preset in Settings, giving the case power LED GPIO9 and case switch input GPIO11. New installations use this preset; upgrades retain earlier assignments until confirmed and saved. Open the live hardware status panel for read-only GPIO diagnostics. A blue or white case LED will probably be dim through R10 at 3.3V.
 - Check HDD sensing with the case LED plugged in. If it misses activity, try R11 = 470R.
 - The thermal trip is a backup only: the relay drops out whenever the ESP32 resets.
